@@ -1,1 +1,3 @@
-# sc4023-column-store-project
+# SC4023 Group Project - Column Store
+
+Built with: Maven
