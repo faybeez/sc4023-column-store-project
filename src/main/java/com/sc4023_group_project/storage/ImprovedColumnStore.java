@@ -32,8 +32,7 @@ public class ImprovedColumnStore {
             "PASIR RIS", 6,
             "TAMPINES", 7,
             "WOODLANDS", 8,
-            "YISHUN", 9
-    );
+            "YISHUN", 9);
 
     public static final Map<Integer, String> CODE_TO_TOWN = Map.of(
             0, "BEDOK",
@@ -45,11 +44,11 @@ public class ImprovedColumnStore {
             6, "PASIR RIS",
             7, "TAMPINES",
             8, "WOODLANDS",
-            9, "YISHUN"
-    );
+            9, "YISHUN");
 
     private final int size;
-
+    
+    public final int[] startIndex;
     public final int[] month;
     public final int[] year;
     public final int[] yearMonthCode;
@@ -71,6 +70,7 @@ public class ImprovedColumnStore {
     public final Map<Integer, String> reverseFlatModelMapping;
 
     public ImprovedColumnStore(
+            int[] startIndex,
             int[] month,
             int[] year,
             int[] yearMonthCode,
@@ -87,8 +87,8 @@ public class ImprovedColumnStore {
             Map<String, Integer> flatTypeMapping,
             Map<Integer, String> reverseFlatTypeMapping,
             Map<String, Integer> flatModelMapping,
-            Map<Integer, String> reverseFlatModelMapping
-    ) {
+            Map<Integer, String> reverseFlatModelMapping) {
+                this.startIndex = Objects.requireNonNull(startIndex, "startIndex cannot be null");
         this.month = Objects.requireNonNull(month, "month cannot be null");
         this.year = Objects.requireNonNull(year, "year cannot be null");
         this.yearMonthCode = Objects.requireNonNull(yearMonthCode, "yearMonthCode cannot be null");
@@ -103,9 +103,11 @@ public class ImprovedColumnStore {
         this.leaseCommenceDate = Objects.requireNonNull(leaseCommenceDate, "leaseCommenceDate cannot be null");
         this.resalePrice = Objects.requireNonNull(resalePrice, "resalePrice cannot be null");
         this.flatTypeMapping = Objects.requireNonNull(flatTypeMapping, "flatTypeMapping cannot be null");
-        this.reverseFlatTypeMapping = Objects.requireNonNull(reverseFlatTypeMapping, "reverseFlatTypeMapping cannot be null");
+        this.reverseFlatTypeMapping = Objects.requireNonNull(reverseFlatTypeMapping,
+                "reverseFlatTypeMapping cannot be null");
         this.flatModelMapping = Objects.requireNonNull(flatModelMapping, "flatModelMapping cannot be null");
-        this.reverseFlatModelMapping = Objects.requireNonNull(reverseFlatModelMapping, "reverseFlatModelMapping cannot be null");
+        this.reverseFlatModelMapping = Objects.requireNonNull(reverseFlatModelMapping,
+                "reverseFlatModelMapping cannot be null");
 
         validateSameLength(
                 this.month,
@@ -120,8 +122,7 @@ public class ImprovedColumnStore {
                 this.flatType,
                 this.flatModel,
                 this.leaseCommenceDate,
-                this.resalePrice
-        );
+                this.resalePrice);
 
         this.size = this.month.length;
     }
@@ -165,8 +166,8 @@ public class ImprovedColumnStore {
                 String[] fields = line.split(",", -1);
                 if (fields.length != EXPECTED_FIELD_COUNT) {
                     throw new IllegalArgumentException(
-                            "Expected " + EXPECTED_FIELD_COUNT + " columns but found " + fields.length + " in line: " + line
-                    );
+                            "Expected " + EXPECTED_FIELD_COUNT + " columns but found " + fields.length + " in line: "
+                                    + line);
                 }
 
                 String[] monthYear = fields[DATE_COLUMN].trim().split("-");
@@ -184,21 +185,80 @@ public class ImprovedColumnStore {
                 yearMonthCodes[rowIndex] = toYearMonthCode(parsedYear, parsedMonth);
 
                 towns[rowIndex] = TOWN_TO_CODE.getOrDefault(fields[TOWN_COLUMN].trim(), -1);
-                flatTypes[rowIndex] = addToMapping(flatTypeMapping, reverseFlatTypeMapping, fields[FLAT_TYPE_COLUMN].trim());
+                flatTypes[rowIndex] = addToMapping(flatTypeMapping, reverseFlatTypeMapping,
+                        fields[FLAT_TYPE_COLUMN].trim());
                 blocks[rowIndex] = fields[BLOCK_COLUMN].trim();
                 streetNames[rowIndex] = fields[STREET_NAME_COLUMN].trim();
                 storeyMins[rowIndex] = storeyRangePair[0];
                 storeyMaxs[rowIndex] = storeyRangePair[1];
                 floorAreas[rowIndex] = Double.parseDouble(fields[FLOOR_AREA_COLUMN].trim());
-                flatModels[rowIndex] = addToMapping(flatModelMapping, reverseFlatModelMapping, fields[FLAT_MODEL_COLUMN].trim());
+                flatModels[rowIndex] = addToMapping(flatModelMapping, reverseFlatModelMapping,
+                        fields[FLAT_MODEL_COLUMN].trim());
                 leaseCommenceDates[rowIndex] = Integer.parseInt(fields[LEASE_COMMENCE_DATE_COLUMN].trim());
                 resalePrices[rowIndex] = (int) Math.round(Double.parseDouble(fields[RESALE_PRICE_COLUMN].trim()));
 
                 rowIndex++;
             }
         }
+        int n = rowCount; // or rowIndex if you want to be extra safe
+        int[][] orderAndStartIndex = buildOrder(yearMonthCodes, n);
+        int[] order = orderAndStartIndex[0];
+        int[] startIndex = orderAndStartIndex[1];
+
+        // Allocate sorted columns
+        int[] months2 = new int[n];
+        int[] years2 = new int[n];
+        int[] yearMonthCodes2 = new int[n];
+
+        int[] towns2 = new int[n];
+        int[] flatTypes2 = new int[n];
+        String[] blocks2 = new String[n];
+        String[] streetNames2 = new String[n];
+        short[] storeyMins2 = new short[n];
+        short[] storeyMaxs2 = new short[n];
+        double[] floorAreas2 = new double[n];
+        int[] flatModels2 = new int[n];
+        int[] leaseCommenceDates2 = new int[n];
+        int[] resalePrices2 = new int[n];
+
+        // Rearrange according to new order
+        for (int newIdx = 0; newIdx < n; newIdx++) {
+            int oldIdx = order[newIdx];
+
+            months2[newIdx] = months[oldIdx];
+            years2[newIdx] = years[oldIdx];
+            yearMonthCodes2[newIdx] = yearMonthCodes[oldIdx];
+
+            towns2[newIdx] = towns[oldIdx];
+            flatTypes2[newIdx] = flatTypes[oldIdx];
+            blocks2[newIdx] = blocks[oldIdx];
+            streetNames2[newIdx] = streetNames[oldIdx];
+            storeyMins2[newIdx] = storeyMins[oldIdx];
+            storeyMaxs2[newIdx] = storeyMaxs[oldIdx];
+            floorAreas2[newIdx] = floorAreas[oldIdx];
+            flatModels2[newIdx] = flatModels[oldIdx];
+            leaseCommenceDates2[newIdx] = leaseCommenceDates[oldIdx];
+            resalePrices2[newIdx] = resalePrices[oldIdx];
+        }
+
+        // Replace originals with sorted versions
+        months = months2;
+        years = years2;
+        yearMonthCodes = yearMonthCodes2;
+
+        towns = towns2;
+        flatTypes = flatTypes2;
+        blocks = blocks2;
+        streetNames = streetNames2;
+        storeyMins = storeyMins2;
+        storeyMaxs = storeyMaxs2;
+        floorAreas = floorAreas2;
+        flatModels = flatModels2;
+        leaseCommenceDates = leaseCommenceDates2;
+        resalePrices = resalePrices2;
 
         return new ImprovedColumnStore(
+                startIndex,
                 months,
                 years,
                 yearMonthCodes,
@@ -215,8 +275,55 @@ public class ImprovedColumnStore {
                 flatTypeMapping,
                 reverseFlatTypeMapping,
                 flatModelMapping,
-                reverseFlatModelMapping
-        );
+                reverseFlatModelMapping);
+    }
+
+    /**
+     * Returns an array "order" where order[newIndex] = oldIndex, such that
+     * yearMonthCodes[order[0..n-1]] is sorted ascending.
+     * Stable: preserves original order for ties (same yearMonthCode).
+     */
+    private static int[][] buildOrder(int[] yearMonthCodes, int n) {
+        int min = Integer.MAX_VALUE;
+        int max = Integer.MIN_VALUE;
+
+        for (int i = 0; i < n; i++) {
+            int c = yearMonthCodes[i];
+            if (c < min)
+                min = c;
+            if (c > max)
+                max = c;
+        }
+
+        int range = max - min + 1;
+        int[] counts = new int[range]; // amount of entries for each yearMonthCode
+
+        for (int i = 0; i < n; i++) {
+            counts[yearMonthCodes[i] - min]++;
+        }
+
+        int sum = 0;
+        for (int r = 0; r < range; r++) {
+            int tmp = counts[r];
+            counts[r] = sum;
+            sum += tmp;
+        }
+
+        int[] startIndex = new int[range];
+        startIndex[0] = 0;
+
+        for (int r = 1; r < range; r++) {
+            startIndex[r] = counts[r] + startIndex[r - 1];
+        }
+
+        int[] order = new int[n];
+        for (int i = 0; i < n; i++) {
+            int bucket = yearMonthCodes[i] - min;
+            int pos = counts[bucket]++;
+            order[pos] = i;
+        }
+
+        return new int[][] { order, startIndex };
     }
 
     public String getTownNameByCode(int townCode) {
@@ -224,11 +331,12 @@ public class ImprovedColumnStore {
     }
 
     /**
-     * Checks if a key exists in the mapping and adds it if not present, then returns its code.
+     * Checks if a key exists in the mapping and adds it if not present, then
+     * returns its code.
      *
-     * @param mapping the map to update
+     * @param mapping        the map to update
      * @param reverseMapping the reverse map to update
-     * @param key the key to check or add
+     * @param key            the key to check or add
      * @return the code for the key
      */
     private static int addToMapping(Map<String, Integer> mapping, Map<Integer, String> reverseMapping, String key) {
@@ -237,8 +345,7 @@ public class ImprovedColumnStore {
             mapping.put(key, code);
             reverseMapping.put(code, key);
             return code;
-        }
-        else {
+        } else {
             return mapping.get(key);
         }
     }
@@ -256,8 +363,8 @@ public class ImprovedColumnStore {
             throw new IllegalArgumentException("Storey range min cannot be greater than max: " + storeyRange);
         }
 
-        return new short[]{min, max};
-    } 
+        return new short[] { min, max };
+    }
 
     private static int countDataRows(Path csvPath) throws IOException {
         try (BufferedReader reader = Files.newBufferedReader(csvPath)) {
@@ -292,7 +399,7 @@ public class ImprovedColumnStore {
     }
 
     private static int toYearMonthCode(int year, int month) {
-        return year * 12 + month;
+        return year * 12 + (month);
     }
 
     private static String normalizeTown(String town) {
@@ -327,7 +434,7 @@ public class ImprovedColumnStore {
         }
         if (array instanceof Map<?, ?> map) {
             return map.size();
-        } 
+        }
 
         throw new IllegalArgumentException("Unsupported array type or map type: " + array.getClass().getName());
     }
