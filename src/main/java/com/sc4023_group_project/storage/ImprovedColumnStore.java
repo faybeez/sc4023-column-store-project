@@ -1,0 +1,338 @@
+package com.sc4023_group_project.storage;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+public class ImprovedColumnStore {
+    private static final int EXPECTED_FIELD_COUNT = 10;
+
+    private static final int DATE_COLUMN = 0;
+    private static final int TOWN_COLUMN = 1;
+    private static final int FLAT_TYPE_COLUMN = 2;
+    private static final int BLOCK_COLUMN = 3;
+    private static final int STREET_NAME_COLUMN = 4;
+    private static final int STOREY_RANGE_COLUMN = 5;
+    private static final int FLOOR_AREA_COLUMN = 6;
+    private static final int FLAT_MODEL_COLUMN = 7;
+    private static final int LEASE_COMMENCE_DATE_COLUMN = 8;
+    private static final int RESALE_PRICE_COLUMN = 9;
+
+    private static final Map<String, Integer> TOWN_TO_CODE = Map.of(
+            "BEDOK", 0,
+            "BUKIT PANJANG", 1,
+            "CLEMENTI", 2,
+            "CHOA CHU KANG", 3,
+            "HOUGANG", 4,
+            "JURONG WEST", 5,
+            "PASIR RIS", 6,
+            "TAMPINES", 7,
+            "WOODLANDS", 8,
+            "YISHUN", 9
+    );
+
+    public static final Map<Integer, String> CODE_TO_TOWN = Map.of(
+            0, "BEDOK",
+            1, "BUKIT PANJANG",
+            2, "CLEMENTI",
+            3, "CHOA CHU KANG",
+            4, "HOUGANG",
+            5, "JURONG WEST",
+            6, "PASIR RIS",
+            7, "TAMPINES",
+            8, "WOODLANDS",
+            9, "YISHUN"
+    );
+
+    private final int size;
+
+    public final int[] month;
+    public final int[] year;
+    public final int[] yearMonthCode;
+
+    public final int[] town;
+    public final int[] flatType;
+    public final String[] block;
+    public final String[] streetName;
+    public final double[] floorAreaSqm;
+    public final int[] flatModel;
+    public final int[] leaseCommenceDate;
+    public final int[] resalePrice;
+
+    public final short[] storeyRangeMin;
+    public final short[] storeyRangeMax;
+    public final Map<String, Integer> flatTypeMapping;
+    public final Map<Integer, String> reverseFlatTypeMapping;
+    public final Map<String, Integer> flatModelMapping;
+    public final Map<Integer, String> reverseFlatModelMapping;
+
+    public ImprovedColumnStore(
+            int[] month,
+            int[] year,
+            int[] yearMonthCode,
+            int[] town,
+            String[] block,
+            String[] streetName,
+            short[] storeyRangeMin,
+            short[] storeyRangeMax,
+            double[] floorAreaSqm,
+            int[] flatType,
+            int[] flatModel,
+            int[] leaseCommenceDate,
+            int[] resalePrice,
+            Map<String, Integer> flatTypeMapping,
+            Map<Integer, String> reverseFlatTypeMapping,
+            Map<String, Integer> flatModelMapping,
+            Map<Integer, String> reverseFlatModelMapping
+    ) {
+        this.month = Objects.requireNonNull(month, "month cannot be null");
+        this.year = Objects.requireNonNull(year, "year cannot be null");
+        this.yearMonthCode = Objects.requireNonNull(yearMonthCode, "yearMonthCode cannot be null");
+        this.town = Objects.requireNonNull(town, "town cannot be null");
+        this.block = Objects.requireNonNull(block, "block cannot be null");
+        this.streetName = Objects.requireNonNull(streetName, "streetName cannot be null");
+        this.storeyRangeMin = Objects.requireNonNull(storeyRangeMin, "storeyRangeMin cannot be null");
+        this.storeyRangeMax = Objects.requireNonNull(storeyRangeMax, "storeyRangeMax cannot be null");
+        this.floorAreaSqm = Objects.requireNonNull(floorAreaSqm, "floorAreaSqm cannot be null");
+        this.flatType = Objects.requireNonNull(flatType, "flatType cannot be null");
+        this.flatModel = Objects.requireNonNull(flatModel, "flatModel cannot be null");
+        this.leaseCommenceDate = Objects.requireNonNull(leaseCommenceDate, "leaseCommenceDate cannot be null");
+        this.resalePrice = Objects.requireNonNull(resalePrice, "resalePrice cannot be null");
+        this.flatTypeMapping = Objects.requireNonNull(flatTypeMapping, "flatTypeMapping cannot be null");
+        this.reverseFlatTypeMapping = Objects.requireNonNull(reverseFlatTypeMapping, "reverseFlatTypeMapping cannot be null");
+        this.flatModelMapping = Objects.requireNonNull(flatModelMapping, "flatModelMapping cannot be null");
+        this.reverseFlatModelMapping = Objects.requireNonNull(reverseFlatModelMapping, "reverseFlatModelMapping cannot be null");
+
+        validateSameLength(
+                this.month,
+                this.year,
+                this.yearMonthCode,
+                this.town,
+                this.block,
+                this.streetName,
+                this.storeyRangeMin,
+                this.storeyRangeMax,
+                this.floorAreaSqm,
+                this.flatType,
+                this.flatModel,
+                this.leaseCommenceDate,
+                this.resalePrice
+        );
+
+        this.size = this.month.length;
+    }
+
+    public static ImprovedColumnStore load(Path csvPath) throws IOException {
+        int rowCount = countDataRows(csvPath);
+
+        if (rowCount == 0) {
+            throw new IllegalArgumentException("CSV file has no data rows");
+        }
+
+        int[] months = new int[rowCount];
+        int[] years = new int[rowCount];
+        int[] yearMonthCodes = new int[rowCount];
+
+        int[] towns = new int[rowCount];
+        int[] flatTypes = new int[rowCount];
+        String[] blocks = new String[rowCount];
+        String[] streetNames = new String[rowCount];
+        short[] storeyMins = new short[rowCount];
+        short[] storeyMaxs = new short[rowCount];
+        double[] floorAreas = new double[rowCount];
+        int[] flatModels = new int[rowCount];
+        int[] leaseCommenceDates = new int[rowCount];
+        int[] resalePrices = new int[rowCount];
+        Map<String, Integer> flatTypeMapping = new HashMap<>();
+        Map<Integer, String> reverseFlatTypeMapping = new HashMap<>();
+        Map<String, Integer> flatModelMapping = new HashMap<>();
+        Map<Integer, String> reverseFlatModelMapping = new HashMap<>();
+
+        try (BufferedReader reader = Files.newBufferedReader(csvPath)) {
+            String line = reader.readLine(); // skip header
+
+            int rowIndex = 0;
+            while ((line = reader.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty()) {
+                    continue;
+                }
+
+                String[] fields = line.split(",", -1);
+                if (fields.length != EXPECTED_FIELD_COUNT) {
+                    throw new IllegalArgumentException(
+                            "Expected " + EXPECTED_FIELD_COUNT + " columns but found " + fields.length + " in line: " + line
+                    );
+                }
+
+                String[] monthYear = fields[DATE_COLUMN].trim().split("-");
+                if (monthYear.length != 2) {
+                    throw new IllegalArgumentException("Invalid month value: " + fields[DATE_COLUMN]);
+                }
+
+                int parsedMonth = toMonthNumber(monthYear[0].trim());
+                int parsedYear = 2000 + Integer.parseInt(monthYear[1].trim());
+                String storeyRange = fields[STOREY_RANGE_COLUMN].trim();
+                short[] storeyRangePair = parseStoreyRange(storeyRange);
+
+                months[rowIndex] = parsedMonth;
+                years[rowIndex] = parsedYear;
+                yearMonthCodes[rowIndex] = toYearMonthCode(parsedYear, parsedMonth);
+
+                towns[rowIndex] = TOWN_TO_CODE.getOrDefault(fields[TOWN_COLUMN].trim(), -1);
+                flatTypes[rowIndex] = addToMapping(flatTypeMapping, reverseFlatTypeMapping, fields[FLAT_TYPE_COLUMN].trim());
+                blocks[rowIndex] = fields[BLOCK_COLUMN].trim();
+                streetNames[rowIndex] = fields[STREET_NAME_COLUMN].trim();
+                storeyMins[rowIndex] = storeyRangePair[0];
+                storeyMaxs[rowIndex] = storeyRangePair[1];
+                floorAreas[rowIndex] = Double.parseDouble(fields[FLOOR_AREA_COLUMN].trim());
+                flatModels[rowIndex] = addToMapping(flatModelMapping, reverseFlatModelMapping, fields[FLAT_MODEL_COLUMN].trim());
+                leaseCommenceDates[rowIndex] = Integer.parseInt(fields[LEASE_COMMENCE_DATE_COLUMN].trim());
+                resalePrices[rowIndex] = (int) Math.round(Double.parseDouble(fields[RESALE_PRICE_COLUMN].trim()));
+
+                rowIndex++;
+            }
+        }
+
+        return new ImprovedColumnStore(
+                months,
+                years,
+                yearMonthCodes,
+                towns,
+                blocks,
+                streetNames,
+                storeyMins,
+                storeyMaxs,
+                floorAreas,
+                flatTypes,
+                flatModels,
+                leaseCommenceDates,
+                resalePrices,
+                flatTypeMapping,
+                reverseFlatTypeMapping,
+                flatModelMapping,
+                reverseFlatModelMapping
+        );
+    }
+
+    public String getTownNameByCode(int townCode) {
+        return CODE_TO_TOWN.getOrDefault(townCode, "UNKNOWN");
+    }
+
+    /**
+     * Checks if a key exists in the mapping and adds it if not present, then returns its code.
+     *
+     * @param mapping the map to update
+     * @param reverseMapping the reverse map to update
+     * @param key the key to check or add
+     * @return the code for the key
+     */
+    private static int addToMapping(Map<String, Integer> mapping, Map<Integer, String> reverseMapping, String key) {
+        if (!mapping.containsKey(key)) {
+            int code = mapping.size();
+            mapping.put(key, code);
+            reverseMapping.put(code, key);
+            return code;
+        }
+        else {
+            return mapping.get(key);
+        }
+    }
+
+    private static short[] parseStoreyRange(String storeyRange) {
+        String[] parts = storeyRange.split("TO");
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("Invalid storey range: " + storeyRange);
+        }
+
+        short min = Short.parseShort(parts[0].trim());
+        short max = Short.parseShort(parts[1].trim());
+
+        if (min > max) {
+            throw new IllegalArgumentException("Storey range min cannot be greater than max: " + storeyRange);
+        }
+
+        return new short[]{min, max};
+    } 
+
+    private static int countDataRows(Path csvPath) throws IOException {
+        try (BufferedReader reader = Files.newBufferedReader(csvPath)) {
+            int count = 0;
+            String line = reader.readLine(); // skip header
+
+            while ((line = reader.readLine()) != null) {
+                if (!line.trim().isEmpty()) {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
+
+    private static int toMonthNumber(String monthText) {
+        return switch (monthText.toUpperCase()) {
+            case "JAN" -> 1;
+            case "FEB" -> 2;
+            case "MAR" -> 3;
+            case "APR" -> 4;
+            case "MAY" -> 5;
+            case "JUN" -> 6;
+            case "JUL" -> 7;
+            case "AUG" -> 8;
+            case "SEP" -> 9;
+            case "OCT" -> 10;
+            case "NOV" -> 11;
+            case "DEC" -> 12;
+            default -> throw new IllegalArgumentException("Invalid month name: " + monthText);
+        };
+    }
+
+    private static int toYearMonthCode(int year, int month) {
+        return year * 12 + month;
+    }
+
+    private static String normalizeTown(String town) {
+        return town.trim().toUpperCase();
+    }
+
+    private void validateSameLength(Object... arrays) {
+        if (arrays.length == 0) {
+            return;
+        }
+
+        int expectedLength = getLength(arrays[0]);
+        for (Object array : arrays) {
+            if (getLength(array) != expectedLength) {
+                throw new IllegalArgumentException("All input arrays must have the same length");
+            }
+        }
+    }
+
+    private int getLength(Object array) {
+        if (array instanceof int[] ints) {
+            return ints.length;
+        }
+        if (array instanceof double[] doubles) {
+            return doubles.length;
+        }
+        if (array instanceof String[] strings) {
+            return strings.length;
+        }
+        if (array instanceof short[] shorts) {
+            return shorts.length;
+        }
+        if (array instanceof Map<?, ?> map) {
+            return map.size();
+        } 
+
+        throw new IllegalArgumentException("Unsupported array type or map type: " + array.getClass().getName());
+    }
+
+    public int size() {
+        return size;
+    }
+}

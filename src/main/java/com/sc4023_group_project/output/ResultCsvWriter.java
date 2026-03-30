@@ -9,6 +9,7 @@ import java.util.Locale;
 
 import com.sc4023_group_project.query.ScanResult;
 import com.sc4023_group_project.storage.ColumnStore;
+import com.sc4023_group_project.storage.ImprovedColumnStore;
 
 public final class ResultCsvWriter {
     private ResultCsvWriter() {
@@ -37,6 +38,37 @@ public final class ResultCsvWriter {
                         escapeCsv(store.block[row]) + "," +
                         formatDouble(store.floorAreaSqm[row]) + "," +
                         escapeCsv(store.flatModel[row]) + "," +
+                        store.leaseCommenceDate[row] + "," +
+                        formatDouble(result.getMinPricePerSqm())
+                );
+                writer.newLine();
+            }
+        }
+    }
+
+    public static void writeImproved(Path outputPath, List<ScanResult> results, ImprovedColumnStore store) throws IOException {
+        try (BufferedWriter writer = Files.newBufferedWriter(outputPath)) {
+            writer.write("x,y,Year,Month,Town,Block,Floor_Area,Flat_Model,Lease_Commence_Date,Price_Per_Square_Meter");
+            writer.newLine();
+
+            for (ScanResult result : results) {
+                if (!result.isFound()) {
+                    writer.write(result.getX() + "," + result.getY() + ",No result");
+                    writer.newLine();
+                    continue;
+                }
+
+                int row = result.getRowIndex();
+
+                writer.write(
+                        result.getX() + "," +
+                        result.getY() + "," +
+                        store.year[row] + "," +
+                        store.month[row] + "," +
+                        escapeCsv(store.getTownNameByCode(store.town[row])) + "," +
+                        escapeCsv(store.block[row]) + "," +
+                        formatDouble(store.floorAreaSqm[row]) + "," +
+                        escapeCsv(store.reverseFlatModelMapping.get(store.flatModel[row])) + "," +
                         store.leaseCommenceDate[row] + "," +
                         formatDouble(result.getMinPricePerSqm())
                 );

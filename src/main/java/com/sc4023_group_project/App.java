@@ -11,6 +11,7 @@ import com.sc4023_group_project.query.QueryConfig;
 import com.sc4023_group_project.query.ScanEngine;
 import com.sc4023_group_project.query.ScanResult;
 import com.sc4023_group_project.storage.ColumnStore;
+import com.sc4023_group_project.storage.ImprovedColumnStore;
 
 public class App {
     public static void main(String[] args) throws IOException {
@@ -41,11 +42,32 @@ public class App {
             case "baseline" -> runBaseline(store, config);
             case "optimized" -> runOptimized(store, config);
             case "validate" -> runValidation(store, config, args);
+            case "baseline-imp" -> {
+                ImprovedColumnStore improvedStore = ImprovedColumnStore.load(csvPath);
+                runBaselineImp(improvedStore, config);
+            }
             default -> {
                 System.out.println("Unknown mode: " + mode);
                 System.out.println("Supported modes: baseline, optimized, validate");
             }
         }
+    }
+
+    private static void runBaselineImp(ImprovedColumnStore store, QueryConfig config) throws IOException {
+        long scanStartTime = System.nanoTime();
+        List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaselineImp(store, config);
+        long scanEndTime = System.nanoTime();
+
+        System.out.println("[BASELINE] Number of valid (x, y) pairs: " + validResults.size());
+        System.out.printf("[BASELINE] Scan time: %.3f ms%n", (scanEndTime - scanStartTime) / 1_000_000.0);
+
+        long writeStartTime = System.nanoTime();
+        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
+        ResultCsvWriter.writeImproved(outputPath, validResults, store);
+        long writeEndTime = System.nanoTime();
+
+        System.out.printf("[BASELINE] CSV write time: %.3f ms%n", (writeEndTime - writeStartTime) / 1_000_000.0);
+        System.out.println("[BASELINE] Output CSV written to: " + outputPath.toAbsolutePath());
     }
 
     private static void runBaseline(ColumnStore store, QueryConfig config) throws IOException {

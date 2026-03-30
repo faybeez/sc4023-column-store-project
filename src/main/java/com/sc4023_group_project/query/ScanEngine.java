@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.sc4023_group_project.storage.ColumnStore;
+import com.sc4023_group_project.storage.ImprovedColumnStore;
 
 public final class ScanEngine {
     public static final double PRICE_PER_SQM_THRESHOLD = 4725.0;
@@ -52,6 +53,60 @@ public final class ScanEngine {
 
         return new ScanResult(x, y, true, bestRowIndex, bestPricePerSqm);
     }
+
+    public static ScanResult scanSingleQueryImp(ImprovedColumnStore store, QueryConfig config, int x, int y) {
+        validateInputs(x, y);
+
+        int startCode = config.getStartYearMonthCode();
+        int endCode = startCode + (x - 1);
+
+        int bestRowIndex = -1;
+        double bestPricePerSqm = Double.POSITIVE_INFINITY;
+
+        for (int i = 0; i < store.size(); i++) {
+            if (!matchesTimeWindow(store.yearMonthCode[i], startCode, endCode)) {
+                continue;
+            }
+
+            if (!config.isTownAllowed(store.town[i])) {
+                continue;
+            }
+
+            if (store.floorAreaSqm[i] < y) {
+                continue;
+            }
+
+            double pricePerSqm = store.resalePrice[i] / store.floorAreaSqm[i];
+
+            if (pricePerSqm < bestPricePerSqm) {
+                bestPricePerSqm = pricePerSqm;
+                bestRowIndex = i;
+            }
+        }
+
+        if (bestRowIndex == -1) {
+            return ScanResult.noResult(x, y);
+        }
+
+        return new ScanResult(x, y, true, bestRowIndex, bestPricePerSqm);
+    }
+
+    public static List<ScanResult> scanAllValidQueriesBaselineImp(ImprovedColumnStore store, QueryConfig config) {
+        List<ScanResult> validResults = new ArrayList<>();
+
+        for (int x = MIN_X; x <= MAX_X; x++) {
+            for (int y = MIN_Y; y <= MAX_Y; y++) {
+                ScanResult result = scanSingleQueryImp(store, config, x, y);
+
+                if (result.passesThreshold(PRICE_PER_SQM_THRESHOLD)) {
+                    validResults.add(result);
+                }
+            }
+        }
+
+        return validResults;
+    }
+
 
     public static List<ScanResult> scanAllValidQueriesBaseline(ColumnStore store, QueryConfig config) {
         List<ScanResult> validResults = new ArrayList<>();
