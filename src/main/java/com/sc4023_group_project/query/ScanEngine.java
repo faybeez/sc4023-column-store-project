@@ -63,7 +63,10 @@ public final class ScanEngine {
         int bestRowIndex = -1;
         double bestPricePerSqm = Double.POSITIVE_INFINITY;
 
-        for (int i = 0; i < store.size(); i++) {
+        int firstIdx = lowerBoundYearMonthCode(store, startCode);
+        int lastIdx = upperBoundYearMonthCode(store, endCode);
+
+        for (int i = firstIdx; i <= lastIdx && i < store.size(); i++) {
             if (!matchesTimeWindow(store.yearMonthCode[i], startCode, endCode)) {
                 continue;
             }
@@ -114,6 +117,68 @@ public final class ScanEngine {
         for (int x = MIN_X; x <= MAX_X; x++) {
             for (int y = MIN_Y; y <= MAX_Y; y++) {
                 ScanResult result = scanSingleQuery(store, config, x, y);
+
+                if (result.passesThreshold(PRICE_PER_SQM_THRESHOLD)) {
+                    validResults.add(result);
+                }
+            }
+        }
+
+        return validResults;
+    }
+
+    /**
+     * Optimized scanning for ImprovedColumnStore using binary search on sorted yearMonthCode.
+     * Leverages pre-sorted data to efficiently find matching time windows.
+     * Single-pass per x-value batches results for all y-values.
+     */
+    public static List<ScanResult> scanAllValidQueriesOptimizedImp(ImprovedColumnStore store, QueryConfig config) {
+        List<ScanResult> validResults = new ArrayList<>();
+
+        int startCode = config.getStartYearMonthCode();
+
+        for (int x = MIN_X; x <= MAX_X; x++) {
+            int endCode = startCode + (x - 1);
+
+            // Binary search to find range of rows matching time window
+            int firstIdx = lowerBoundYearMonthCode(store, startCode);
+            int lastIdx = upperBoundYearMonthCode(store, endCode);
+
+            int[] bestRowByY = new int[MAX_Y + 1];
+            double[] bestPriceByY = new double[MAX_Y + 1];
+
+            Arrays.fill(bestRowByY, -1);
+            Arrays.fill(bestPriceByY, Double.POSITIVE_INFINITY);
+
+            // Only scan rows in matching time window
+            for (int row = firstIdx; row <= lastIdx && row < store.size(); row++) {
+                if (!config.isTownAllowed(store.town[row])) {
+                    continue;
+                }
+
+                double floorArea = store.floorAreaSqm[row];
+                int maxEligibleY = Math.min(MAX_Y, (int) Math.floor(floorArea));
+
+                if (maxEligibleY < MIN_Y) {
+                    continue;
+                }
+
+                double pricePerSqm = store.resalePrice[row] / floorArea;
+
+                for (int y = MIN_Y; y <= maxEligibleY; y++) {
+                    if (pricePerSqm < bestPriceByY[y]) {
+                        bestPriceByY[y] = pricePerSqm;
+                        bestRowByY[y] = row;
+                    }
+                }
+            }
+
+            for (int y = MIN_Y; y <= MAX_Y; y++) {
+                if (bestRowByY[y] == -1) {
+                    continue;
+                }
+
+                ScanResult result = new ScanResult(x, y, true, bestRowByY[y], bestPriceByY[y]);
 
                 if (result.passesThreshold(PRICE_PER_SQM_THRESHOLD)) {
                     validResults.add(result);
@@ -192,5 +257,14 @@ public final class ScanEngine {
         if (y < MIN_Y || y > MAX_Y) {
             throw new IllegalArgumentException("y must be between 80 and 150");
         }
+    }
+    private static int lowerBoundYearMonthCode(ImprovedColumnStore store, int target) {
+        int idx = Arrays.binarySearch(store.yearMonthCode, target);
+        return (idx < 0) ? -idx - 1 : idx;
+    }
+
+    private static int upperBoundYearMonthCode(ImprovedColumnStore store, int target) {
+        int idx = Arrays.binarySearch(store.yearMonthCode, target);
+        return (idx < 0) ? -idx - 2 : idx;
     }
 }

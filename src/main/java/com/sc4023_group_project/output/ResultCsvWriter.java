@@ -66,7 +66,7 @@ public final class ResultCsvWriter {
                         store.year[row] + "," +
                         store.month[row] + "," +
                         escapeCsv(store.getTownNameByCode(store.town[row])) + "," +
-                        escapeCsv(store.block[row]) + "," +
+                        escapeCsv(store.getBlockNameByCode(store.block[row])) + "," +
                         formatDouble(store.floorAreaSqm[row]) + "," +
                         escapeCsv(store.reverseFlatModelMapping.get(store.flatModel[row])) + "," +
                         store.leaseCommenceDate[row] + "," +

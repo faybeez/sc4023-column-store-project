@@ -55,8 +55,8 @@ public class ImprovedColumnStore {
 
     public final int[] town;
     public final int[] flatType;
-    public final String[] block;
-    public final String[] streetName;
+    public final int[] block;
+    public final int[] streetName;
     public final double[] floorAreaSqm;
     public final int[] flatModel;
     public final int[] leaseCommenceDate;
@@ -68,6 +68,10 @@ public class ImprovedColumnStore {
     public final Map<Integer, String> reverseFlatTypeMapping;
     public final Map<String, Integer> flatModelMapping;
     public final Map<Integer, String> reverseFlatModelMapping;
+    public final Map<String, Integer> blockMapping;
+    public final Map<Integer, String> reverseBlockMapping;
+    public final Map<String, Integer> streetNameMapping;
+    public final Map<Integer, String> reverseStreetNameMapping;
 
     public ImprovedColumnStore(
             int[] startIndex,
@@ -75,8 +79,8 @@ public class ImprovedColumnStore {
             int[] year,
             int[] yearMonthCode,
             int[] town,
-            String[] block,
-            String[] streetName,
+            int[] block,
+            int[] streetName,
             short[] storeyRangeMin,
             short[] storeyRangeMax,
             double[] floorAreaSqm,
@@ -87,7 +91,11 @@ public class ImprovedColumnStore {
             Map<String, Integer> flatTypeMapping,
             Map<Integer, String> reverseFlatTypeMapping,
             Map<String, Integer> flatModelMapping,
-            Map<Integer, String> reverseFlatModelMapping) {
+            Map<Integer, String> reverseFlatModelMapping,
+            Map<String, Integer> blockMapping,
+            Map<Integer, String> reverseBlockMapping,
+            Map<String, Integer> streetNameMapping,
+            Map<Integer, String> reverseStreetNameMapping) {
                 this.startIndex = Objects.requireNonNull(startIndex, "startIndex cannot be null");
         this.month = Objects.requireNonNull(month, "month cannot be null");
         this.year = Objects.requireNonNull(year, "year cannot be null");
@@ -108,6 +116,12 @@ public class ImprovedColumnStore {
         this.flatModelMapping = Objects.requireNonNull(flatModelMapping, "flatModelMapping cannot be null");
         this.reverseFlatModelMapping = Objects.requireNonNull(reverseFlatModelMapping,
                 "reverseFlatModelMapping cannot be null");
+        this.blockMapping = Objects.requireNonNull(blockMapping, "blockMapping cannot be null");
+        this.reverseBlockMapping = Objects.requireNonNull(reverseBlockMapping,
+                "reverseBlockMapping cannot be null");
+        this.streetNameMapping = Objects.requireNonNull(streetNameMapping, "streetNameMapping cannot be null");
+        this.reverseStreetNameMapping = Objects.requireNonNull(reverseStreetNameMapping,
+                "reverseStreetNameMapping cannot be null");
 
         validateSameLength(
                 this.month,
@@ -140,8 +154,8 @@ public class ImprovedColumnStore {
 
         int[] towns = new int[rowCount];
         int[] flatTypes = new int[rowCount];
-        String[] blocks = new String[rowCount];
-        String[] streetNames = new String[rowCount];
+        int[] blocks = new int[rowCount];
+        int[] streetNames = new int[rowCount];
         short[] storeyMins = new short[rowCount];
         short[] storeyMaxs = new short[rowCount];
         double[] floorAreas = new double[rowCount];
@@ -152,6 +166,10 @@ public class ImprovedColumnStore {
         Map<Integer, String> reverseFlatTypeMapping = new HashMap<>();
         Map<String, Integer> flatModelMapping = new HashMap<>();
         Map<Integer, String> reverseFlatModelMapping = new HashMap<>();
+        Map<String, Integer> blockMapping = new HashMap<>();
+        Map<Integer, String> reverseBlockMapping = new HashMap<>();
+        Map<String, Integer> streetNameMapping = new HashMap<>();
+        Map<Integer, String> reverseStreetNameMapping = new HashMap<>();
 
         try (BufferedReader reader = Files.newBufferedReader(csvPath)) {
             String line = reader.readLine(); // skip header
@@ -187,8 +205,10 @@ public class ImprovedColumnStore {
                 towns[rowIndex] = TOWN_TO_CODE.getOrDefault(fields[TOWN_COLUMN].trim(), -1);
                 flatTypes[rowIndex] = addToMapping(flatTypeMapping, reverseFlatTypeMapping,
                         fields[FLAT_TYPE_COLUMN].trim());
-                blocks[rowIndex] = fields[BLOCK_COLUMN].trim();
-                streetNames[rowIndex] = fields[STREET_NAME_COLUMN].trim();
+                blocks[rowIndex] = addToMapping(blockMapping, reverseBlockMapping,
+                        fields[BLOCK_COLUMN].trim());
+                streetNames[rowIndex] = addToMapping(streetNameMapping, reverseStreetNameMapping,
+                        fields[STREET_NAME_COLUMN].trim());
                 storeyMins[rowIndex] = storeyRangePair[0];
                 storeyMaxs[rowIndex] = storeyRangePair[1];
                 floorAreas[rowIndex] = Double.parseDouble(fields[FLOOR_AREA_COLUMN].trim());
@@ -212,8 +232,8 @@ public class ImprovedColumnStore {
 
         int[] towns2 = new int[n];
         int[] flatTypes2 = new int[n];
-        String[] blocks2 = new String[n];
-        String[] streetNames2 = new String[n];
+        int[] blocks2 = new int[n];
+        int[] streetNames2 = new int[n];
         short[] storeyMins2 = new short[n];
         short[] storeyMaxs2 = new short[n];
         double[] floorAreas2 = new double[n];
@@ -275,7 +295,11 @@ public class ImprovedColumnStore {
                 flatTypeMapping,
                 reverseFlatTypeMapping,
                 flatModelMapping,
-                reverseFlatModelMapping);
+                reverseFlatModelMapping,
+                blockMapping,
+                reverseBlockMapping,
+                streetNameMapping,
+                reverseStreetNameMapping);
     }
 
     /**
@@ -328,6 +352,14 @@ public class ImprovedColumnStore {
 
     public String getTownNameByCode(int townCode) {
         return CODE_TO_TOWN.getOrDefault(townCode, "UNKNOWN");
+    }
+    
+    public String getBlockNameByCode(int blockCode) {
+        return reverseBlockMapping.getOrDefault(blockCode, "UNKNOWN");
+    }
+    
+    public String getStreetNameByCode(int streetCode) {
+        return reverseStreetNameMapping.getOrDefault(streetCode, "UNKNOWN");
     }
 
     /**

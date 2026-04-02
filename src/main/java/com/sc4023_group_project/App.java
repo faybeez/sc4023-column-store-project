@@ -128,13 +128,15 @@ public class App {
 
         } else {
             System.out.println("1) baseline-imp");
-            System.out.println("2) back");
-            int mode = askIntInRange(in, "Select mode (1-2): ", 1, 2);
+            System.out.println("2) optimized-imp");
+            System.out.println("3) back");
+            int mode = askIntInRange(in, "Select mode (1-3): ", 1, 3);
 
             ImprovedColumnStore store = (ImprovedColumnStore) storeObj;
 
             return switch (mode) {
                 case 1 -> runBaselineImp(store, config);
+                case 2 -> runOptimizedImp(store, config);
                 default -> null;
             };
         }
@@ -185,6 +187,18 @@ public class App {
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
         Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
+        ResultCsvWriter.writeImproved(outputPath, validResults, store);
+        long writeEndTime = System.nanoTime();
+
+        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+    }
+
+    private static RunReport runOptimizedImp(ImprovedColumnStore store, QueryConfig config) throws IOException {
+        long scanStartTime = System.nanoTime();
+        List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimizedImp(store, config);
+        long scanEndTime = System.nanoTime();
+        long writeStartTime = System.nanoTime();
+        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
         ResultCsvWriter.writeImproved(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
 
