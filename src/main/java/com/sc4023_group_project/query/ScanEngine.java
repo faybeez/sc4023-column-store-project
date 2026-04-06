@@ -64,9 +64,9 @@ public final class ScanEngine {
         double bestPricePerSqm = Double.POSITIVE_INFINITY;
 
         int firstIdx = lowerBoundYearMonthCode(store, startCode);
-        int lastIdx = upperBoundYearMonthCode(store, endCode);
+        int endExclusive = upperBoundYearMonthCode(store, endCode);
 
-        for (int i = firstIdx; i <= lastIdx && i < store.size(); i++) {
+        for (int i = firstIdx; i < endExclusive; i++) {
             if (!matchesTimeWindow(store.yearMonthCode[i], startCode, endCode)) {
                 continue;
             }
@@ -142,7 +142,7 @@ public final class ScanEngine {
 
             // Binary search to find range of rows matching time window
             int firstIdx = lowerBoundYearMonthCode(store, startCode);
-            int lastIdx = upperBoundYearMonthCode(store, endCode);
+            int endExclusive = upperBoundYearMonthCode(store, endCode);
 
             int[] bestRowByY = new int[MAX_Y + 1];
             double[] bestPriceByY = new double[MAX_Y + 1];
@@ -151,7 +151,7 @@ public final class ScanEngine {
             Arrays.fill(bestPriceByY, Double.POSITIVE_INFINITY);
 
             // Only scan rows in matching time window
-            for (int row = firstIdx; row <= lastIdx && row < store.size(); row++) {
+           for (int row = firstIdx; row < endExclusive; row++) {
                 if (!config.isTownAllowed(store.town[row])) {
                     continue;
                 }
@@ -259,12 +259,36 @@ public final class ScanEngine {
         }
     }
     private static int lowerBoundYearMonthCode(ImprovedColumnStore store, int target) {
-        int idx = Arrays.binarySearch(store.yearMonthCode, target);
-        return (idx < 0) ? -idx - 1 : idx;
+        int lo = 0;
+        int hi = store.size();
+
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+
+            if (store.yearMonthCode[mid] < target) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+
+        return lo; // first index with value >= target
     }
 
     private static int upperBoundYearMonthCode(ImprovedColumnStore store, int target) {
-        int idx = Arrays.binarySearch(store.yearMonthCode, target);
-        return (idx < 0) ? -idx - 2 : idx;
+        int lo = 0;
+        int hi = store.size();
+
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+
+            if (store.yearMonthCode[mid] <= target) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+
+        return lo; // first index with value > target
     }
 }
