@@ -186,8 +186,7 @@ public class App {
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaselineImp(store, config);
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
-        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
-        ResultCsvWriter.writeImproved(outputPath, validResults, store);
+        Path outputPath = buildOutputPath(config, "baseline", StoreType.IMPROVED);
         long writeEndTime = System.nanoTime();
 
         return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
@@ -198,7 +197,7 @@ public class App {
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimizedImp(store, config);
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
-        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
+        Path outputPath = buildOutputPath(config, "optimized", StoreType.IMPROVED);
         ResultCsvWriter.writeImproved(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
 
@@ -210,7 +209,7 @@ public class App {
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaseline(store, config);
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
-        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
+        Path outputPath = buildOutputPath(config, "baseline", StoreType.NORMAL);
         ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
         
@@ -222,7 +221,7 @@ public class App {
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimized(store, config);
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
-        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
+        Path outputPath = buildOutputPath(config, "optimized", StoreType.NORMAL);
         ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
 
@@ -266,5 +265,9 @@ public class App {
         System.out.println("[VALIDATION] Price Per Sqm: " + result.getMinPricePerSqm());
         System.out
                 .println("[VALIDATION] Threshold Pass: " + result.passesThreshold(ScanEngine.PRICE_PER_SQM_THRESHOLD));
+    }
+    private static Path buildOutputPath(QueryConfig config, String mode, StoreType storeType) {
+        String storeSuffix = (storeType == StoreType.NORMAL) ? "normal" : "improved";
+        return Paths.get("ScanResult_" + config.getMatricNumber() + "_" + mode + "_" + storeSuffix + ".csv");
     }
 }
