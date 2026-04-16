@@ -260,11 +260,27 @@ public final class ScanEngine {
     }
     private static int lowerBoundYearMonthCode(ImprovedColumnStore store, int target) {
         int idx = Arrays.binarySearch(store.yearMonthCode, target);
-        return (idx < 0) ? -idx - 1 : idx;
+        if (idx < 0) {
+            return -idx - 1;
+        }
+
+        while (idx > 0 && store.yearMonthCode[idx - 1] == target) {
+            idx--;
+        }
+
+        return idx;
     }
 
     private static int upperBoundYearMonthCode(ImprovedColumnStore store, int target) {
         int idx = Arrays.binarySearch(store.yearMonthCode, target);
-        return (idx < 0) ? -idx - 2 : idx;
+        if (idx < 0) {
+            return -idx - 2;
+        }
+
+        while (idx + 1 < store.size() && store.yearMonthCode[idx + 1] == target) {
+            idx++;
+        }
+
+        return idx;
     }
 }
