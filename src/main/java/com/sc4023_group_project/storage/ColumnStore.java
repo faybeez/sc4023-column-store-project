@@ -219,7 +219,7 @@ public class ColumnStore {
     }
 
     private static int toYearMonthCode(int year, int month) {
-        return year * 12 + month;
+        return year * 12 + month - 1;
     }
 
     private static String normalizeTown(String town) {

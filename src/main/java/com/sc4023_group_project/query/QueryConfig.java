@@ -30,7 +30,10 @@ public class QueryConfig {
             throw new IllegalArgumentException("allowedTownCodes and allowedTownNames must have the same length");
         }
 
-        if (startMonth < 1 || startMonth > 12) {
+        if (startMonth == 0) {
+            startMonth = 10; // 0 is October (from project brief)
+        }
+        else if (startMonth < 0 || startMonth > 12) {
             throw new IllegalArgumentException("startMonth must be between 1 and 12");
         }
 
@@ -44,7 +47,7 @@ public class QueryConfig {
     }
 
     private static int toYearMonthCode(int year, int month) {
-        return year * 12 + month;
+        return year * 12 + month - 1;
     }
 
     public String getMatricNumber() {

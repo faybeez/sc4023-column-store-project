@@ -49,8 +49,6 @@ public class ImprovedColumnStore {
     private final int size;
     
     public final int[] startIndex;
-    public final int[] month;
-    public final int[] year;
     public final int[] yearMonthCode;
 
     public final int[] town;
@@ -75,8 +73,6 @@ public class ImprovedColumnStore {
 
     public ImprovedColumnStore(
             int[] startIndex,
-            int[] month,
-            int[] year,
             int[] yearMonthCode,
             int[] town,
             int[] block,
@@ -96,9 +92,7 @@ public class ImprovedColumnStore {
             Map<Integer, String> reverseBlockMapping,
             Map<String, Integer> streetNameMapping,
             Map<Integer, String> reverseStreetNameMapping) {
-                this.startIndex = Objects.requireNonNull(startIndex, "startIndex cannot be null");
-        this.month = Objects.requireNonNull(month, "month cannot be null");
-        this.year = Objects.requireNonNull(year, "year cannot be null");
+        this.startIndex = Objects.requireNonNull(startIndex, "startIndex cannot be null");
         this.yearMonthCode = Objects.requireNonNull(yearMonthCode, "yearMonthCode cannot be null");
         this.town = Objects.requireNonNull(town, "town cannot be null");
         this.block = Objects.requireNonNull(block, "block cannot be null");
@@ -124,8 +118,6 @@ public class ImprovedColumnStore {
                 "reverseStreetNameMapping cannot be null");
 
         validateSameLength(
-                this.month,
-                this.year,
                 this.yearMonthCode,
                 this.town,
                 this.block,
@@ -138,7 +130,7 @@ public class ImprovedColumnStore {
                 this.leaseCommenceDate,
                 this.resalePrice);
 
-        this.size = this.month.length;
+        this.size = this.yearMonthCode.length;
     }
 
     public static ImprovedColumnStore load(Path csvPath) throws IOException {
@@ -148,8 +140,6 @@ public class ImprovedColumnStore {
             throw new IllegalArgumentException("CSV file has no data rows");
         }
 
-        int[] months = new int[rowCount];
-        int[] years = new int[rowCount];
         int[] yearMonthCodes = new int[rowCount];
 
         int[] towns = new int[rowCount];
@@ -181,6 +171,7 @@ public class ImprovedColumnStore {
                     continue;
                 }
 
+                // check fields count
                 String[] fields = line.split(",", -1);
                 if (fields.length != EXPECTED_FIELD_COUNT) {
                     throw new IllegalArgumentException(
@@ -193,14 +184,14 @@ public class ImprovedColumnStore {
                     throw new IllegalArgumentException("Invalid month value: " + fields[DATE_COLUMN]);
                 }
 
-                int parsedMonth = toMonthNumber(monthYear[0].trim());
+                int parsedMonth = monthTextToNumber(monthYear[0].trim());
                 int parsedYear = 2000 + Integer.parseInt(monthYear[1].trim());
+
+                yearMonthCodes[rowIndex] = toYearMonthCode(parsedYear, parsedMonth);
+
                 String storeyRange = fields[STOREY_RANGE_COLUMN].trim();
                 short[] storeyRangePair = parseStoreyRange(storeyRange);
 
-                months[rowIndex] = parsedMonth;
-                years[rowIndex] = parsedYear;
-                yearMonthCodes[rowIndex] = toYearMonthCode(parsedYear, parsedMonth);
 
                 towns[rowIndex] = TOWN_TO_CODE.getOrDefault(fields[TOWN_COLUMN].trim(), -1);
                 flatTypes[rowIndex] = addToMapping(flatTypeMapping, reverseFlatTypeMapping,
@@ -226,8 +217,6 @@ public class ImprovedColumnStore {
         int[] startIndex = orderAndStartIndex[1];
 
         // Allocate sorted columns
-        int[] months2 = new int[n];
-        int[] years2 = new int[n];
         int[] yearMonthCodes2 = new int[n];
 
         int[] towns2 = new int[n];
@@ -245,8 +234,6 @@ public class ImprovedColumnStore {
         for (int newIdx = 0; newIdx < n; newIdx++) {
             int oldIdx = order[newIdx];
 
-            months2[newIdx] = months[oldIdx];
-            years2[newIdx] = years[oldIdx];
             yearMonthCodes2[newIdx] = yearMonthCodes[oldIdx];
 
             towns2[newIdx] = towns[oldIdx];
@@ -262,8 +249,6 @@ public class ImprovedColumnStore {
         }
 
         // Replace originals with sorted versions
-        months = months2;
-        years = years2;
         yearMonthCodes = yearMonthCodes2;
 
         towns = towns2;
@@ -279,8 +264,6 @@ public class ImprovedColumnStore {
 
         return new ImprovedColumnStore(
                 startIndex,
-                months,
-                years,
                 yearMonthCodes,
                 towns,
                 blocks,
@@ -362,6 +345,34 @@ public class ImprovedColumnStore {
         return reverseStreetNameMapping.getOrDefault(streetCode, "UNKNOWN");
     }
 
+    public int size() {
+        return size;
+    }
+
+    /**
+     * 
+     * @param row int
+     * @return int[year, month]
+     * month 1 = JAN, 12 = DEC
+     */
+    public int[] getYearMonth(int row) {
+        int code = yearMonthCode[row];
+        return parseYearMonthCode(code);
+    }
+
+    /**
+     * 
+     * @param yearMonthCode
+     * @return int[year, month]
+     * month 1 = JAN, 12 = DEC
+     */
+    private int[] parseYearMonthCode(int yearMonthCode) {
+        int year = yearMonthCode / 12;
+        int month = (yearMonthCode % 12) + 1;
+        
+        return new int[] { year, month };
+    }
+
     /**
      * Checks if a key exists in the mapping and adds it if not present, then
      * returns its code.
@@ -412,30 +423,26 @@ public class ImprovedColumnStore {
         }
     }
 
-    private static int toMonthNumber(String monthText) {
+    private static int monthTextToNumber(String monthText) {
         return switch (monthText.toUpperCase()) {
-            case "JAN" -> 1;
-            case "FEB" -> 2;
-            case "MAR" -> 3;
-            case "APR" -> 4;
-            case "MAY" -> 5;
-            case "JUN" -> 6;
-            case "JUL" -> 7;
-            case "AUG" -> 8;
-            case "SEP" -> 9;
-            case "OCT" -> 10;
-            case "NOV" -> 11;
-            case "DEC" -> 12;
+            case "JAN" -> 0;
+            case "FEB" -> 1;
+            case "MAR" -> 2;
+            case "APR" -> 3;
+            case "MAY" -> 4;
+            case "JUN" -> 5;
+            case "JUL" -> 6;
+            case "AUG" -> 7;
+            case "SEP" -> 8;
+            case "OCT" -> 9;
+            case "NOV" -> 10;
+            case "DEC" -> 11;
             default -> throw new IllegalArgumentException("Invalid month name: " + monthText);
         };
     }
 
     private static int toYearMonthCode(int year, int month) {
         return year * 12 + (month);
-    }
-
-    private static String normalizeTown(String town) {
-        return town.trim().toUpperCase();
     }
 
     private void validateSameLength(Object... arrays) {
@@ -469,9 +476,5 @@ public class ImprovedColumnStore {
         }
 
         throw new IllegalArgumentException("Unsupported array type or map type: " + array.getClass().getName());
-    }
-
-    public int size() {
-        return size;
     }
 }

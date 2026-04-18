@@ -59,12 +59,13 @@ public final class ResultCsvWriter {
                 }
 
                 int row = result.getRowIndex();
+                int[] yearMonth = store.getYearMonth(row);
 
                 writer.write(
                         result.getX() + "," +
                         result.getY() + "," +
-                        store.year[row] + "," +
-                        store.month[row] + "," +
+                        yearMonth[0] + "," +
+                        yearMonth[1] + "," +
                         escapeCsv(store.getTownNameByCode(store.town[row])) + "," +
                         escapeCsv(store.getBlockNameByCode(store.block[row])) + "," +
                         formatDouble(store.floorAreaSqm[row]) + "," +
