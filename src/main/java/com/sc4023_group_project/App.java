@@ -32,7 +32,9 @@ public class App {
         }
     }
 
-    private enum StoreType { NORMAL, IMPROVED }
+    private enum StoreType {
+        NORMAL, IMPROVED
+    }
 
     public static void main(String[] args) throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
@@ -59,7 +61,7 @@ public class App {
         System.out.println("Total records: " + recordCount);
         System.out.println();
 
-        // matric number 
+        // matric number
         String matricNumber = askMatric(in);
         QueryConfig config = MatricQueryParser.parse(matricNumber);
         System.out.println(config);
@@ -101,39 +103,21 @@ public class App {
         }
     }
 
-    private static RunReport runFlow(BufferedReader in, StoreType storeType, IColumnStore storeObj, QueryConfig config) throws IOException {
+    private static RunReport runFlow(BufferedReader in, StoreType storeType, IColumnStore storeObj, QueryConfig config)
+            throws IOException {
         System.out.println();
         System.out.println("===== RUN MODE =====");
 
-        if (storeType == StoreType.NORMAL) {
-            System.out.println("1) baseline");
-            System.out.println("2) optimized");
-            //System.out.println("3) validate (single x,y)");
-            System.out.println("4) back");
-            int mode = askIntInRange(in, "Select mode (1-4): ", 1, 4);
+        System.out.println("1) baseline");
+        System.out.println("2) optimized");
+        System.out.println("3) back");
+        int mode = askIntInRange(in, "Select mode (1-3): ", 1, 3);
 
-            ColumnStore store = (ColumnStore) storeObj;
-
-            return switch (mode) {
-                case 1 -> runBaseline(store, config);
-                case 2 -> runOptimized(store, config);
-                default -> null; // back
-            };
-
-        } else {
-            System.out.println("1) baseline");
-            System.out.println("2) optimized");
-            System.out.println("3) back");
-            int mode = askIntInRange(in, "Select mode (1-3): ", 1, 3);
-
-            ImprovedColumnStore store = (ImprovedColumnStore) storeObj;
-
-            return switch (mode) {
-                case 1 -> runBaselineImp(store, config);
-                case 2 -> runOptimizedImp(store, config);
-                default -> null;
-            };
-        }
+        return switch (mode) {
+            case 1 -> runBaseline(storeObj, config);
+            case 2 -> runOptimized(storeObj, config);
+            default -> null;
+        };
     }
 
     private static StoreType askStoreType(BufferedReader in) throws IOException {
@@ -148,9 +132,11 @@ public class App {
         while (true) {
             System.out.print("Enter matric number (e.g., A5656567B): ");
             String s = in.readLine();
-            if (s == null) return ""; // EOF
+            if (s == null)
+                return ""; // EOF
             s = s.trim();
-            if (!s.isEmpty()) return s;
+            if (!s.isEmpty())
+                return s;
             System.out.println("Matric number cannot be empty.");
         }
     }
@@ -159,7 +145,8 @@ public class App {
         while (true) {
             System.out.print(prompt);
             String line = in.readLine();
-            if (line == null) return min;
+            if (line == null)
+                return min;
             line = line.trim();
             try {
                 int v = Integer.parseInt(line);
@@ -174,32 +161,7 @@ public class App {
         }
     }
 
-
-    private static RunReport runBaselineImp(ImprovedColumnStore store, QueryConfig config) throws IOException {
-        long scanStartTime = System.nanoTime();
-        List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaselineImp(store, config);
-        long scanEndTime = System.nanoTime();
-        long writeStartTime = System.nanoTime();
-        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
-        ResultCsvWriter.write(outputPath, validResults, store);
-        long writeEndTime = System.nanoTime();
-
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
-    }
-
-    private static RunReport runOptimizedImp(ImprovedColumnStore store, QueryConfig config) throws IOException {
-        long scanStartTime = System.nanoTime();
-        List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimizedImp(store, config);
-        long scanEndTime = System.nanoTime();
-        long writeStartTime = System.nanoTime();
-        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
-        ResultCsvWriter.write(outputPath, validResults, store);
-        long writeEndTime = System.nanoTime();
-
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
-    }
-
-    private static RunReport runBaseline(ColumnStore store, QueryConfig config) throws IOException {
+    private static RunReport runBaseline(IColumnStore store, QueryConfig config) throws IOException {
         long scanStartTime = System.nanoTime();
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaseline(store, config);
         long scanEndTime = System.nanoTime();
@@ -207,11 +169,12 @@ public class App {
         Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
         ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
-        
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+
+        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0,
+                (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
     }
 
-    private static RunReport runOptimized(ColumnStore store, QueryConfig config) throws IOException {
+    private static RunReport runOptimized(IColumnStore store, QueryConfig config) throws IOException {
         long scanStartTime = System.nanoTime();
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimized(store, config);
         long scanEndTime = System.nanoTime();
@@ -220,7 +183,8 @@ public class App {
         ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
 
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0,
+                (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
     }
 
     private static void runValidation(ColumnStore store, QueryConfig config, String[] args) {

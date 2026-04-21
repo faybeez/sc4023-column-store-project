@@ -18,7 +18,6 @@ public class AppTest {
 
         private static final Path GENERATED_BASELINE = Path.of("src", "test", "resources", "expected",
                         "ScanResult_U2323102A_baseline.csv");
-
         private static final Path GENERATED_OPTIMIZED = Path.of("src", "test", "resources", "expected",
                         "ScanResult_U2323102A_optimized.csv");
         private static final Path GENERATED_PATH_BASELINE = Path.of("ScanResult_U2323102A_baseline.csv");
