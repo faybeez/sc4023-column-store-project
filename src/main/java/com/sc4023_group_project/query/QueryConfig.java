@@ -6,7 +6,7 @@ import java.util.Objects;
 public class QueryConfig {
     private final String matricNumber;
     private final int targetYear;
-    private final int startMonth;
+    private final String startMonth;
     private final int startYearMonthCode;
     private final int[] allowedTownCodes;
     private final String[] allowedTownNames;
@@ -21,20 +21,13 @@ public class QueryConfig {
     ) {
         this.matricNumber = Objects.requireNonNull(matricNumber, "matricNumber cannot be null");
         this.targetYear = targetYear;
-        this.startMonth = startMonth;
+        this.startMonth = numberToMonth(startMonth);
         this.startYearMonthCode = toYearMonthCode(targetYear, startMonth);
         this.allowedTownCodes = Objects.requireNonNull(allowedTownCodes, "allowedTownCodes cannot be null").clone();
         this.allowedTownNames = Objects.requireNonNull(allowedTownNames, "allowedTownNames cannot be null").clone();
 
         if (this.allowedTownCodes.length != this.allowedTownNames.length) {
             throw new IllegalArgumentException("allowedTownCodes and allowedTownNames must have the same length");
-        }
-
-        if (startMonth == 0) {
-            startMonth = 10; // 0 is October (from project brief)
-        }
-        else if (startMonth < 0 || startMonth > 12) {
-            throw new IllegalArgumentException("startMonth must be between 1 and 12");
         }
 
         this.allowedTownMask = new boolean[10];
@@ -58,7 +51,7 @@ public class QueryConfig {
         return targetYear;
     }
 
-    public int getStartMonth() {
+    public String getStartMonth() {
         return startMonth;
     }
 
@@ -83,24 +76,24 @@ public class QueryConfig {
         return "QueryConfig{" +
                 "matricNumber='" + matricNumber + '\'' +
                 ", targetYear=" + targetYear +
-                ", startMonth=" + startMonth +
+                ", startMonth= " + startMonth +
                 ", allowedTownCodes=" + Arrays.toString(allowedTownCodes) +
                 ", allowedTownNames=" + Arrays.toString(allowedTownNames) +
                 '}';
     }
 
-    private static String numberToMonth() {
+    private static String numberToMonth(int number) {
         return switch (number) {
-            case 1 -> "January";
-            case 2 -> "February";
-            case 3 -> "March";
-            case 4 -> "April";
-            case 5 -> "May";
-            case 6 -> "June";
-            case 7 -> "July";
-            case 8 -> "August";
-            case 9 -> "September";
-            case 0 -> "October";
+            case 1 -> "1 - January";
+            case 2 -> "2 - February";
+            case 3 -> "3 - March";
+            case 4 -> "4 - April";
+            case 5 -> "5 - May";
+            case 6 -> "6 - June";
+            case 7 -> "7 - July";
+            case 8 -> "8 - August";
+            case 9 -> "9 - September";
+            case 10 -> "0 - October";
             default -> throw new IllegalArgumentException("Invalid month number: " + number);
         };
     }

@@ -117,17 +117,12 @@ public class App {
             return switch (mode) {
                 case 1 -> runBaseline(store, config);
                 case 2 -> runOptimized(store, config);
-                // case 3 -> {
-                //     int x = askIntInRange(in, "Enter x (1-8): ", 1, 8);
-                //     int y = askIntInRange(in, "Enter y (80-150): ", 80, 150);
-                //     yield runValidationWithReport(store, config, x, y);
-                // }
                 default -> null; // back
             };
 
         } else {
-            System.out.println("1) baseline-imp");
-            System.out.println("2) optimized-imp");
+            System.out.println("1) baseline");
+            System.out.println("2) optimized");
             System.out.println("3) back");
             int mode = askIntInRange(in, "Select mode (1-3): ", 1, 3);
 
@@ -143,8 +138,8 @@ public class App {
 
     private static StoreType askStoreType(BufferedReader in) throws IOException {
         System.out.println("===== STORE TYPE =====");
-        System.out.println("1) Normal ColumnStore");
-        System.out.println("2) ImprovedColumnStore");
+        System.out.println("1) Normal Column Store");
+        System.out.println("2) Improved Column Store");
         int choice = askIntInRange(in, "Choose store type (1-2): ", 1, 2);
         return (choice == 1) ? StoreType.NORMAL : StoreType.IMPROVED;
     }
@@ -186,7 +181,7 @@ public class App {
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
         Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
-        ResultCsvWriter.writeImproved(outputPath, validResults, store);
+        ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
 
         return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
@@ -198,7 +193,7 @@ public class App {
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
         Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
-        ResultCsvWriter.writeImproved(outputPath, validResults, store);
+        ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
 
         return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());

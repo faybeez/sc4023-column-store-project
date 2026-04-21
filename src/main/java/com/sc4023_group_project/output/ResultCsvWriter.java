@@ -9,71 +9,69 @@ import java.util.Locale;
 
 import com.sc4023_group_project.query.ScanResult;
 import com.sc4023_group_project.storage.ColumnStore;
+import com.sc4023_group_project.storage.IColumnStore;
 import com.sc4023_group_project.storage.ImprovedColumnStore;
 
 public final class ResultCsvWriter {
     private ResultCsvWriter() {
     }
 
-    public static void write(Path outputPath, List<ScanResult> results, ColumnStore store) throws IOException {
+    public static void write(Path outputPath, List<ScanResult> results, IColumnStore store) throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(outputPath)) {
             writer.write("x,y,Year,Month,Town,Block,Floor_Area,Flat_Model,Lease_Commence_Date,Price_Per_Square_Meter");
             writer.newLine();
 
-            for (ScanResult result : results) {
-                if (!result.isFound()) {
-                    writer.write(result.getX() + "," + result.getY() + ",No result");
+            if (store instanceof ImprovedColumnStore) {
+                ImprovedColumnStore s = (ImprovedColumnStore) store;
+                for (ScanResult result : results) {
+                    if (!result.isFound()) {
+                        writer.write(result.getX() + "," + result.getY() + ",No result");
+                        writer.newLine();
+                        continue;
+                    }
+
+                    int row = result.getRowIndex();
+                    int[] yearMonth = s.getYearMonth(row);
+
+                    writer.write(
+                            result.getX() + "," +
+                                    result.getY() + "," +
+                                    yearMonth[0] + "," +
+                                    yearMonth[1] + "," +
+                                    escapeCsv(s.getTownNameByCode(s.town[row])) + "," +
+                                    escapeCsv(s.getBlockNameByCode(s.block[row])) + "," +
+                                    formatDouble(s.floorAreaSqm[row]) + "," +
+                                    escapeCsv(s.reverseFlatModelMapping.get(s.flatModel[row])) + "," +
+                                    s.leaseCommenceDate[row] + "," +
+                                    formatDouble(result.getMinPricePerSqm()));
                     writer.newLine();
-                    continue;
                 }
+            } else if (store instanceof ColumnStore) {
+                ColumnStore s = (ColumnStore) store;
+                for (ScanResult result : results) {
+                    if (!result.isFound()) {
+                        writer.write(result.getX() + "," + result.getY() + ",No result");
+                        writer.newLine();
+                        continue;
+                    }
 
-                int row = result.getRowIndex();
+                    int row = result.getRowIndex();
 
-                writer.write(
-                        result.getX() + "," +
-                        result.getY() + "," +
-                        store.year[row] + "," +
-                        store.month[row] + "," +
-                        escapeCsv(store.town[row]) + "," +
-                        escapeCsv(store.block[row]) + "," +
-                        formatDouble(store.floorAreaSqm[row]) + "," +
-                        escapeCsv(store.flatModel[row]) + "," +
-                        store.leaseCommenceDate[row] + "," +
-                        formatDouble(result.getMinPricePerSqm())
-                );
-                writer.newLine();
-            }
-        }
-    }
-
-    public static void writeImproved(Path outputPath, List<ScanResult> results, ImprovedColumnStore store) throws IOException {
-        try (BufferedWriter writer = Files.newBufferedWriter(outputPath)) {
-            writer.write("x,y,Year,Month,Town,Block,Floor_Area,Flat_Model,Lease_Commence_Date,Price_Per_Square_Meter");
-            writer.newLine();
-
-            for (ScanResult result : results) {
-                if (!result.isFound()) {
-                    writer.write(result.getX() + "," + result.getY() + ",No result");
+                    writer.write(
+                            result.getX() + "," +
+                                    result.getY() + "," +
+                                    s.year[row] + "," +
+                                    s.month[row] + "," +
+                                    escapeCsv(s.town[row]) + "," +
+                                    escapeCsv(s.block[row]) + "," +
+                                    formatDouble(s.floorAreaSqm[row]) + "," +
+                                    escapeCsv(s.flatModel[row]) + "," +
+                                    s.leaseCommenceDate[row] + "," +
+                                    formatDouble(result.getMinPricePerSqm()));
                     writer.newLine();
-                    continue;
                 }
-
-                int row = result.getRowIndex();
-                int[] yearMonth = store.getYearMonth(row);
-
-                writer.write(
-                        result.getX() + "," +
-                        result.getY() + "," +
-                        yearMonth[0] + "," +
-                        yearMonth[1] + "," +
-                        escapeCsv(store.getTownNameByCode(store.town[row])) + "," +
-                        escapeCsv(store.getBlockNameByCode(store.block[row])) + "," +
-                        formatDouble(store.floorAreaSqm[row]) + "," +
-                        escapeCsv(store.reverseFlatModelMapping.get(store.flatModel[row])) + "," +
-                        store.leaseCommenceDate[row] + "," +
-                        formatDouble(result.getMinPricePerSqm())
-                );
-                writer.newLine();
+            } else {
+                throw new IllegalArgumentException("Unsupported store type: " + store.getClass().getName());
             }
         }
     }
