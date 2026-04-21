@@ -260,15 +260,26 @@ mvn clean compile
 
 ### Run (interactive menu)
 ```powershell
-mvn exec:java "-Dexec.args=A5656567B"
+mvn exec:java
 ```
 
 The program will prompt:
 1. Choose either ColumnStore or ImprovedColumnStore
-2. Choose baseline, optimized, or optimized-imp
+2. Choose baseline or optimized
 3. Confirm matric number or enter a new one
 4. View performance results
 5. Repeat or exit
+
+### Test
+```powershell
+mvn test
+```
+
+The program will automatically test for all 4 combinations:
+1. Column Store with baseline query
+2. Column Store with optimized query
+3. Improved Column Store with baseline query
+4. Improved Column Store with optimized query
 
 ---
 
