@@ -7,8 +7,9 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import com.sc4023_group_project.storage.IColumnStore;
 
-public class ImprovedColumnStore {
+public class ImprovedColumnStore implements IColumnStore {
     private static final int EXPECTED_FIELD_COUNT = 10;
 
     private static final int DATE_COLUMN = 0;
@@ -71,6 +72,29 @@ public class ImprovedColumnStore {
     public final Map<String, Integer> streetNameMapping;
     public final Map<Integer, String> reverseStreetNameMapping;
 
+    /**
+     * Constructor for ImprovedColumnStore.
+     * @param startIndex
+     * @param yearMonthCode
+     * @param town
+     * @param block
+     * @param streetName
+     * @param storeyRangeMin
+     * @param storeyRangeMax
+     * @param floorAreaSqm
+     * @param flatType
+     * @param flatModel
+     * @param leaseCommenceDate
+     * @param resalePrice
+     * @param flatTypeMapping
+     * @param reverseFlatTypeMapping
+     * @param flatModelMapping
+     * @param reverseFlatModelMapping
+     * @param blockMapping
+     * @param reverseBlockMapping
+     * @param streetNameMapping
+     * @param reverseStreetNameMapping
+     */
     public ImprovedColumnStore(
             int[] startIndex,
             int[] yearMonthCode,
@@ -131,6 +155,53 @@ public class ImprovedColumnStore {
                 this.resalePrice);
 
         this.size = this.yearMonthCode.length;
+    }
+
+    /**
+     * Given a town code, returns the corresponding town name using the reverse mapping. If the code does not exist, returns "UNKNOWN".
+     * @param townCode
+     * @return string town name or "UNKNOWN"
+     */
+    public String getTownNameByCode(int townCode) {
+        return CODE_TO_TOWN.getOrDefault(townCode, "UNKNOWN");
+    }
+    
+    /** 
+     * Given a block code, returns the corresponding block name using the reverse mapping. If the code does not exist, returns "UNKNOWN".
+     * @param blockCode
+     * @return string block name or "UNKNOWN"
+     */
+    public String getBlockNameByCode(int blockCode) {
+        return reverseBlockMapping.getOrDefault(blockCode, "UNKNOWN");
+    }
+    
+    /**
+     * Given a street code, returns the corresponding street name using the reverse mapping. If the code does not exist, returns "UNKNOWN".
+     * @param streetCode
+     * @return string street name or "UNKNOWN"
+     */
+    public String getStreetNameByCode(int streetCode) {
+        return reverseStreetNameMapping.getOrDefault(streetCode, "UNKNOWN");
+    }
+
+    /**
+     * Returns the number of rows in the column store (i.e. the number of property transactions)
+     * @return int number of rows in the column store
+     */
+    @Override
+    public int size() {
+        return size;
+    }
+
+    /**
+     * Given a row index, returns the year and month as an int array where index 0 is year and index 1 is month (1-12)
+     * @param row int
+     * @return int[year, month]
+     * month 1 = JAN, 12 = DEC
+     */
+    public int[] getYearMonth(int row) {
+        int code = yearMonthCode[row];
+        return parseYearMonthCode(code);
     }
 
     public static ImprovedColumnStore load(Path csvPath) throws IOException {
@@ -333,33 +404,6 @@ public class ImprovedColumnStore {
         return new int[][] { order, startIndex };
     }
 
-    public String getTownNameByCode(int townCode) {
-        return CODE_TO_TOWN.getOrDefault(townCode, "UNKNOWN");
-    }
-    
-    public String getBlockNameByCode(int blockCode) {
-        return reverseBlockMapping.getOrDefault(blockCode, "UNKNOWN");
-    }
-    
-    public String getStreetNameByCode(int streetCode) {
-        return reverseStreetNameMapping.getOrDefault(streetCode, "UNKNOWN");
-    }
-
-    public int size() {
-        return size;
-    }
-
-    /**
-     * 
-     * @param row int
-     * @return int[year, month]
-     * month 1 = JAN, 12 = DEC
-     */
-    public int[] getYearMonth(int row) {
-        int code = yearMonthCode[row];
-        return parseYearMonthCode(code);
-    }
-
     /**
      * 
      * @param yearMonthCode
@@ -393,7 +437,13 @@ public class ImprovedColumnStore {
         }
     }
 
-    private static short[] parseStoreyRange(String storeyRange) {
+    /**
+     * Parses a storey range string in the format "minTOmax" and returns an array of two shorts: [min, max].
+     * @param storeyRange
+     * @return short[2] where index 0 is min and index 1 is max storey
+     * @throws IllegalArgumentException if the input format is invalid or if min is greater than max
+     */
+    private static short[] parseStoreyRange(String storeyRange) throws IllegalArgumentException {
         String[] parts = storeyRange.split("TO");
         if (parts.length != 2) {
             throw new IllegalArgumentException("Invalid storey range: " + storeyRange);
@@ -409,6 +459,12 @@ public class ImprovedColumnStore {
         return new short[] { min, max };
     }
 
+    /**
+     * Counts the number of non-empty data rows in the CSV file (excluding header).
+     * @param csvPath
+     * @return int count of data rows
+     * @throws IOException if an I/O error occurs reading from the file
+     */
     private static int countDataRows(Path csvPath) throws IOException {
         try (BufferedReader reader = Files.newBufferedReader(csvPath)) {
             int count = 0;
@@ -423,7 +479,13 @@ public class ImprovedColumnStore {
         }
     }
 
-    private static int monthTextToNumber(String monthText) {
+    /**
+     * Helper method to convert month text (e.g. "JAN") to month number (0-11)
+     * @param monthText
+     * @return int month number where JAN=0, DEC=11
+     * @throws IllegalArgumentException if the month text is invalid
+     */
+    private static int monthTextToNumber(String monthText) throws IllegalArgumentException {
         return switch (monthText.toUpperCase()) {
             case "JAN" -> 0;
             case "FEB" -> 1;
@@ -441,11 +503,23 @@ public class ImprovedColumnStore {
         };
     }
 
+    /**
+     * Converts a year and month to an integer code where year is multiplied by 12 and month is added (JAN=0, DEC=11).
+     * For example, JAN 2000 would be 2000*12 + 0 = 24000, and DEC 2020 would be 2020*12 + 11 = 24251.
+     * @param year
+     * @param month
+     * @return int code representing the year and month
+     */
     private static int toYearMonthCode(int year, int month) {
         return year * 12 + (month);
     }
 
-    private void validateSameLength(Object... arrays) {
+    /**
+     * Validates that all input arrays have the same length.
+     * @param arrays
+     * @throws IllegalArgumentException if any of the arrays have different lengths or if an unsupported type is passed
+     */
+    private void validateSameLength(Object... arrays) throws IllegalArgumentException {
         if (arrays.length == 0) {
             return;
         }
@@ -458,7 +532,13 @@ public class ImprovedColumnStore {
         }
     }
 
-    private int getLength(Object array) {
+    /**
+     * Gets the length of the given array. Supports int, double, string, short, and map types.
+     * @param array
+     * @return int length of the array
+     * @throws IllegalArgumentException if the array type is not supported
+     */
+    private int getLength(Object array) throws IllegalArgumentException {
         if (array instanceof int[] ints) {
             return ints.length;
         }

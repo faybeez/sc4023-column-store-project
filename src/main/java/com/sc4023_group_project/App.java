@@ -13,6 +13,7 @@ import com.sc4023_group_project.query.QueryConfig;
 import com.sc4023_group_project.query.ScanEngine;
 import com.sc4023_group_project.query.ScanResult;
 import com.sc4023_group_project.storage.ColumnStore;
+import com.sc4023_group_project.storage.IColumnStore;
 import com.sc4023_group_project.storage.ImprovedColumnStore;
 
 public class App {
@@ -41,7 +42,7 @@ public class App {
         StoreType storeType = askStoreType(in);
 
         // building the store
-        Object storeObj = null;
+        IColumnStore storeObj = null;
         long buildStart = System.nanoTime();
         if (storeType == StoreType.NORMAL) {
             storeObj = ColumnStore.load(csvPath);
@@ -50,9 +51,7 @@ public class App {
         }
         long buildEnd = System.nanoTime();
 
-        int recordCount = (storeType == StoreType.NORMAL)
-                ? ((ColumnStore) storeObj).size()
-                : ((ImprovedColumnStore) storeObj).size();
+        int recordCount = storeObj.size();
 
         System.out.println();
         System.out.println("Store built successfully: " + storeType);
@@ -102,7 +101,7 @@ public class App {
         }
     }
 
-    private static RunReport runFlow(BufferedReader in, StoreType storeType, Object storeObj, QueryConfig config) throws IOException {
+    private static RunReport runFlow(BufferedReader in, StoreType storeType, IColumnStore storeObj, QueryConfig config) throws IOException {
         System.out.println();
         System.out.println("===== RUN MODE =====");
 

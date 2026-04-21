@@ -6,8 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Objects;
+import com.sc4023_group_project.storage.IColumnStore;
 
-public class ColumnStore {
+public class ColumnStore implements IColumnStore {
     private static final int EXPECTED_FIELD_COUNT = 10;
 
     private static final int DATE_COLUMN = 0;
@@ -40,7 +41,6 @@ public class ColumnStore {
     public final int[] year;
     public final int[] yearMonthCode;
     public final int[] townCode;
-
     public final String[] town;
     public final String[] flatType;
     public final String[] block;
@@ -51,6 +51,22 @@ public class ColumnStore {
     public final int[] leaseCommenceDate;
     public final int[] resalePrice;
 
+    /**
+     * Constructor for ColumnStore
+     * @param month
+     * @param year
+     * @param yearMonthCode
+     * @param townCode
+     * @param town
+     * @param flatType
+     * @param block
+     * @param streetName
+     * @param storeyRange
+     * @param floorAreaSqm
+     * @param flatModel
+     * @param leaseCommenceDate
+     * @param resalePrice
+     */
     public ColumnStore(
             int[] month,
             int[] year,
@@ -99,7 +115,22 @@ public class ColumnStore {
 
         this.size = this.month.length;
     }
+    
+    /**
+     * Returns the number of rows in the ColumnStore
+     * @return int number of rows
+     */
+    @Override
+    public int size() {
+        return this.size;
+    }
 
+    /**
+     * Loads data from a CSV file into a ColumnStore instance
+     * @param csvPath 
+     * @return ColumnStore instance loaded with data from the CSV file at the given path
+     * @throws IOException if there is an error reading the file
+     */
     public static ColumnStore load(Path csvPath) throws IOException {
         int rowCount = countDataRows(csvPath);
 
@@ -186,6 +217,12 @@ public class ColumnStore {
         );
     }
 
+    /**
+     * Counts the number of data rows in the CSV file (excluding the header and empty lines)
+     * @param csvPath
+     * @return
+     * @throws IOException
+     */
     private static int countDataRows(Path csvPath) throws IOException {
         try (BufferedReader reader = Files.newBufferedReader(csvPath)) {
             int count = 0;
@@ -200,6 +237,11 @@ public class ColumnStore {
         }
     }
 
+    /**
+     * Converts a month name (e.g. "JAN", "FEB") to its corresponding month number (1-12)
+     * @param monthText
+     * @return int month number corresponding to the given month name
+     */
     private static int toMonthNumber(String monthText) {
         return switch (monthText.toUpperCase()) {
             case "JAN" -> 1;
@@ -218,15 +260,32 @@ public class ColumnStore {
         };
     }
 
+    /**
+     * Converts a year and month to a single integer code for easier comparison (e.g. 2020-01 -> 2020*12 + (1-1) = 24240)
+     * In the integer code, year is multiplied by 12; month is added where Jan = 0, Feb = 1...
+     * @param year
+     * @param month
+     * @return int code representing the year and month
+     */
     private static int toYearMonthCode(int year, int month) {
         return year * 12 + month - 1;
     }
 
+    /**
+     * Normalizes a town name by trimming whitespace and converting to uppercase (e.g. " Bedok " -> "BEDOK")
+     * @param town
+     * @return string normalized town name
+     */
     private static String normalizeTown(String town) {
         return town.trim().toUpperCase();
     }
 
-    private void validateSameLength(Object... arrays) {
+    /**
+     * Validates that all input arrays have the same length
+     * @param arrays variable number of arrays to validate
+     * @throws IllegalArgumentException if any of the arrays have different lengths
+     */
+    private void validateSameLength(Object... arrays) throws IllegalArgumentException {
         if (arrays.length == 0) {
             return;
         }
@@ -239,7 +298,13 @@ public class ColumnStore {
         }
     }
 
-    private int getLength(Object array) {
+    /**
+     * Helper method to get the length of an array (supports int[], double[], and String[])
+     * @param array - supports int, double, and String arrays
+     * @return int length of the array
+     * @throws IllegalArgumentException if the array type is not supported
+     */
+    private int getLength(Object array) throws IllegalArgumentException {
         if (array instanceof int[] ints) {
             return ints.length;
         }
@@ -251,9 +316,5 @@ public class ColumnStore {
         }
 
         throw new IllegalArgumentException("Unsupported array type");
-    }
-
-    public int size() {
-        return size;
     }
 }
