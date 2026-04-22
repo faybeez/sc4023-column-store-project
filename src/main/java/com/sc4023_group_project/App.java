@@ -13,6 +13,7 @@ import com.sc4023_group_project.query.QueryConfig;
 import com.sc4023_group_project.query.ScanEngine;
 import com.sc4023_group_project.query.ScanResult;
 import com.sc4023_group_project.storage.ColumnStore;
+import com.sc4023_group_project.storage.IColumnStore;
 import com.sc4023_group_project.storage.ImprovedColumnStore;
 
 public class App {
@@ -31,7 +32,9 @@ public class App {
         }
     }
 
-    private enum StoreType { NORMAL, IMPROVED }
+    private enum StoreType {
+        NORMAL, IMPROVED
+    }
 
     public static void main(String[] args) throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
@@ -40,8 +43,7 @@ public class App {
 
         StoreType storeType = askStoreType(in);
 
-        // building the store
-        Object storeObj = null;
+        IColumnStore storeObj;
         long buildStart = System.nanoTime();
         if (storeType == StoreType.NORMAL) {
             storeObj = ColumnStore.load(csvPath);
@@ -50,9 +52,7 @@ public class App {
         }
         long buildEnd = System.nanoTime();
 
-        int recordCount = (storeType == StoreType.NORMAL)
-                ? ((ColumnStore) storeObj).size()
-                : ((ImprovedColumnStore) storeObj).size();
+        int recordCount = storeObj.size();
 
         System.out.println();
         System.out.println("Store built successfully: " + storeType);
@@ -60,7 +60,6 @@ public class App {
         System.out.println("Total records: " + recordCount);
         System.out.println();
 
-        // matric number 
         String matricNumber = askMatric(in);
         QueryConfig config = MatricQueryParser.parse(matricNumber);
         System.out.println(config);
@@ -85,14 +84,12 @@ public class App {
                 return;
             }
 
-            // choice 2
             RunReport report = runFlow(in, storeType, storeObj, config);
 
             if (report == null) {
                 continue;
             }
 
-            // print compute/write times
             System.out.println();
             System.out.println("===== RUN RESULT =====");
             System.out.println("Valid (x, y) pairs: " + report.validPairCount);
@@ -102,50 +99,27 @@ public class App {
         }
     }
 
-    private static RunReport runFlow(BufferedReader in, StoreType storeType, Object storeObj, QueryConfig config) throws IOException {
+    private static RunReport runFlow(BufferedReader in, StoreType storeType, IColumnStore storeObj, QueryConfig config)
+            throws IOException {
         System.out.println();
         System.out.println("===== RUN MODE =====");
 
-        if (storeType == StoreType.NORMAL) {
-            System.out.println("1) baseline");
-            System.out.println("2) optimized");
-            //System.out.println("3) validate (single x,y)");
-            System.out.println("4) back");
-            int mode = askIntInRange(in, "Select mode (1-4): ", 1, 4);
+        System.out.println("1) baseline");
+        System.out.println("2) optimized");
+        System.out.println("3) back");
+        int mode = askIntInRange(in, "Select mode (1-3): ", 1, 3);
 
-            ColumnStore store = (ColumnStore) storeObj;
-
-            return switch (mode) {
-                case 1 -> runBaseline(store, config);
-                case 2 -> runOptimized(store, config);
-                // case 3 -> {
-                //     int x = askIntInRange(in, "Enter x (1-8): ", 1, 8);
-                //     int y = askIntInRange(in, "Enter y (80-150): ", 80, 150);
-                //     yield runValidationWithReport(store, config, x, y);
-                // }
-                default -> null; // back
-            };
-
-        } else {
-            System.out.println("1) baseline-imp");
-            System.out.println("2) optimized-imp");
-            System.out.println("3) back");
-            int mode = askIntInRange(in, "Select mode (1-3): ", 1, 3);
-
-            ImprovedColumnStore store = (ImprovedColumnStore) storeObj;
-
-            return switch (mode) {
-                case 1 -> runBaselineImp(store, config);
-                case 2 -> runOptimizedImp(store, config);
-                default -> null;
-            };
-        }
+        return switch (mode) {
+            case 1 -> runBaseline(storeObj, config, storeType);
+            case 2 -> runOptimized(storeObj, config, storeType);
+            default -> null;
+        };
     }
 
     private static StoreType askStoreType(BufferedReader in) throws IOException {
         System.out.println("===== STORE TYPE =====");
-        System.out.println("1) Normal ColumnStore");
-        System.out.println("2) ImprovedColumnStore");
+        System.out.println("1) Normal Column Store");
+        System.out.println("2) Improved Column Store");
         int choice = askIntInRange(in, "Choose store type (1-2): ", 1, 2);
         return (choice == 1) ? StoreType.NORMAL : StoreType.IMPROVED;
     }
@@ -154,9 +128,13 @@ public class App {
         while (true) {
             System.out.print("Enter matric number (e.g., A5656567B): ");
             String s = in.readLine();
-            if (s == null) return ""; // EOF
+            if (s == null) {
+                return "";
+            }
             s = s.trim();
-            if (!s.isEmpty()) return s;
+            if (!s.isEmpty()) {
+                return s;
+            }
             System.out.println("Matric number cannot be empty.");
         }
     }
@@ -165,7 +143,9 @@ public class App {
         while (true) {
             System.out.print(prompt);
             String line = in.readLine();
-            if (line == null) return min;
+            if (line == null) {
+                return min;
+            }
             line = line.trim();
             try {
                 int v = Integer.parseInt(line);
@@ -180,52 +160,37 @@ public class App {
         }
     }
 
-
-    private static RunReport runBaselineImp(ImprovedColumnStore store, QueryConfig config) throws IOException {
-        long scanStartTime = System.nanoTime();
-        List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaselineImp(store, config);
-        long scanEndTime = System.nanoTime();
-        long writeStartTime = System.nanoTime();
-        Path outputPath = buildOutputPath(config, "baseline", StoreType.IMPROVED);
-        long writeEndTime = System.nanoTime();
-
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
-    }
-
-    private static RunReport runOptimizedImp(ImprovedColumnStore store, QueryConfig config) throws IOException {
-        long scanStartTime = System.nanoTime();
-        List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimizedImp(store, config);
-        long scanEndTime = System.nanoTime();
-        long writeStartTime = System.nanoTime();
-        Path outputPath = buildOutputPath(config, "optimized", StoreType.IMPROVED);
-        ResultCsvWriter.writeImproved(outputPath, validResults, store);
-        long writeEndTime = System.nanoTime();
-
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
-    }
-
-    private static RunReport runBaseline(ColumnStore store, QueryConfig config) throws IOException {
+    private static RunReport runBaseline(IColumnStore store, QueryConfig config, StoreType storeType) throws IOException {
         long scanStartTime = System.nanoTime();
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaseline(store, config);
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
-        Path outputPath = buildOutputPath(config, "baseline", StoreType.NORMAL);
+        Path outputPath = buildOutputPath(config, "baseline", storeType);
         ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
-        
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+
+        return new RunReport(
+                outputPath.toString(),
+                (scanEndTime - scanStartTime) / 1_000_000.0,
+                (writeEndTime - writeStartTime) / 1_000_000.0,
+                validResults.size());
     }
 
-    private static RunReport runOptimized(ColumnStore store, QueryConfig config) throws IOException {
+    private static RunReport runOptimized(IColumnStore store, QueryConfig config, StoreType storeType)
+            throws IOException {
         long scanStartTime = System.nanoTime();
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimized(store, config);
         long scanEndTime = System.nanoTime();
         long writeStartTime = System.nanoTime();
-        Path outputPath = buildOutputPath(config, "optimized", StoreType.NORMAL);
+        Path outputPath = buildOutputPath(config, "optimized", storeType);
         ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
 
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0, (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+        return new RunReport(
+                outputPath.toString(),
+                (scanEndTime - scanStartTime) / 1_000_000.0,
+                (writeEndTime - writeStartTime) / 1_000_000.0,
+                validResults.size());
     }
 
     private static void runValidation(ColumnStore store, QueryConfig config, String[] args) {
@@ -263,9 +228,10 @@ public class App {
         System.out.println("[VALIDATION] Lease Commence Date: " + store.leaseCommenceDate[row]);
         System.out.println("[VALIDATION] Resale Price: " + store.resalePrice[row]);
         System.out.println("[VALIDATION] Price Per Sqm: " + result.getMinPricePerSqm());
-        System.out
-                .println("[VALIDATION] Threshold Pass: " + result.passesThreshold(ScanEngine.PRICE_PER_SQM_THRESHOLD));
+        System.out.println("[VALIDATION] Threshold Pass: "
+                + result.passesThreshold(ScanEngine.PRICE_PER_SQM_THRESHOLD));
     }
+
     private static Path buildOutputPath(QueryConfig config, String mode, StoreType storeType) {
         String storeSuffix = (storeType == StoreType.NORMAL) ? "normal" : "improved";
         return Paths.get("ScanResult_" + config.getMatricNumber() + "_" + mode + "_" + storeSuffix + ".csv");

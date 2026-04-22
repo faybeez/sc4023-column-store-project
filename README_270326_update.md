@@ -34,6 +34,7 @@ sc4023-column-store-project/
 │   │               ├── App.java
 │   │               ├── storage/
 │   │               │   ├── ColumnStore.java
+│   │               │   ├── IColumnStore.java
 │   │               │   └── ImprovedColumnStore.java
 │   │               ├── query/
 │   │               │   ├── MatricQueryParser.java
@@ -77,8 +78,10 @@ Responsibilities:
 **Key methods**:
 - `askStoreType()` - prompts user to choose ColumnStore or ImprovedColumnStore
 - `runFlow()` - displays algorithm menu and routes to appropriate method
-- `runBaseline()`, `runOptimized()` - ColumnStore algorithms
-- `runBaselineImp()`, `runOptimizedImp()` - ImprovedColumnStore algorithms
+- `runBaseline()`, `runOptimized()` - Scanning algorithms
+
+### `src/main/java/com/sc4023_group_project/storage/IColumnStore.java`
+Interface used to create ColumnStore and ImprovedColumnStore for easier abstraction.
 
 ### `src/main/java/com/sc4023_group_project/storage/ColumnStore.java`
 Implements the **column-oriented storage layer**.
@@ -148,12 +151,10 @@ Contains:
 Implements the scanning logic with multiple implementations.
 
 **Baseline algorithms**:
-- `scanSingleQuery()` - full scan on ColumnStore for single (x, y) pair
-- `scanSingleQueryImp()` - full scan on ImprovedColumnStore (uses binary search bounds)
+- `scanSingleQuery()` - full scan on ColumnStore for single (x, y) pair & full scan on ImprovedColumnStore (uses binary search bounds)
 
 **Optimized algorithms**:
-- `scanAllValidQueriesOptimized()` - 8 passes on ColumnStore with batch aggregation
-- `scanAllValidQueriesOptimizedImp()` - 8 passes on ImprovedColumnStore with binary search bounds
+- `scanAllValidQueriesOptimized()` - 8 passes on ColumnStore with batch aggregation & 8 passes on ImprovedColumnStore with binary search bounds
 
 ### `src/main/java/com/sc4023_group_project/query/ScanResult.java`
 Represents the result of a single query pair.
@@ -260,15 +261,26 @@ mvn clean compile
 
 ### Run (interactive menu)
 ```powershell
-mvn exec:java "-Dexec.args=A5656567B"
+mvn exec:java
 ```
 
 The program will prompt:
 1. Choose either ColumnStore or ImprovedColumnStore
-2. Choose baseline, optimized, or optimized-imp
+2. Choose baseline or optimized
 3. Confirm matric number or enter a new one
 4. View performance results
 5. Repeat or exit
+
+### Test
+```powershell
+mvn test
+```
+
+The program will automatically test for all 4 combinations:
+1. Column Store with baseline query
+2. Column Store with optimized query
+3. Improved Column Store with baseline query
+4. Improved Column Store with optimized query
 
 ---
 

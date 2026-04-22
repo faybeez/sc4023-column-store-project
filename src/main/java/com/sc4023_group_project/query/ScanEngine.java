@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.sc4023_group_project.storage.ColumnStore;
+import com.sc4023_group_project.storage.IColumnStore;
 import com.sc4023_group_project.storage.ImprovedColumnStore;
 
 public final class ScanEngine {
@@ -17,101 +18,83 @@ public final class ScanEngine {
     private ScanEngine() {
     }
 
-    public static ScanResult scanSingleQuery(ColumnStore store, QueryConfig config, int x, int y) {
+    public static ScanResult scanSingleQuery(IColumnStore store, QueryConfig config, int x, int y) {
         validateInputs(x, y);
 
         int startCode = config.getStartYearMonthCode();
         int endCode = startCode + (x - 1);
 
-        int bestRowIndex = -1;
-        double bestPricePerSqm = Double.POSITIVE_INFINITY;
+        if (store instanceof ImprovedColumnStore s) {
+            int bestRowIndex = -1;
+            double bestPricePerSqm = Double.POSITIVE_INFINITY;
 
-        for (int i = 0; i < store.size(); i++) {
-            if (!matchesTimeWindow(store.yearMonthCode[i], startCode, endCode)) {
-                continue;
-            }
+            int firstIdx = lowerBoundYearMonthCode(s, startCode);
+            int endExclusive = upperBoundYearMonthCode(s, endCode);
 
-            if (!config.isTownAllowed(store.townCode[i])) {
-                continue;
-            }
+            for (int i = firstIdx; i < endExclusive; i++) {
+                if (!matchesTimeWindow(s.yearMonthCode[i], startCode, endCode)) {
+                    continue;
+                }
 
-            if (store.floorAreaSqm[i] < y) {
-                continue;
-            }
+                if (!config.isTownAllowed(s.town[i])) {
+                    continue;
+                }
 
-            double pricePerSqm = store.resalePrice[i] / store.floorAreaSqm[i];
+                if (s.floorAreaSqm[i] < y) {
+                    continue;
+                }
 
-            if (pricePerSqm < bestPricePerSqm) {
-                bestPricePerSqm = pricePerSqm;
-                bestRowIndex = i;
-            }
-        }
+                double pricePerSqm = s.resalePrice[i] / s.floorAreaSqm[i];
 
-        if (bestRowIndex == -1) {
-            return ScanResult.noResult(x, y);
-        }
-
-        return new ScanResult(x, y, true, bestRowIndex, bestPricePerSqm);
-    }
-
-    public static ScanResult scanSingleQueryImp(ImprovedColumnStore store, QueryConfig config, int x, int y) {
-        validateInputs(x, y);
-
-        int startCode = config.getStartYearMonthCode();
-        int endCode = startCode + (x - 1);
-
-        int bestRowIndex = -1;
-        double bestPricePerSqm = Double.POSITIVE_INFINITY;
-
-        int firstIdx = lowerBoundYearMonthCode(store, startCode);
-        int endExclusive = upperBoundYearMonthCode(store, endCode);
-
-        for (int i = firstIdx; i < endExclusive; i++) {
-            if (!matchesTimeWindow(store.yearMonthCode[i], startCode, endCode)) {
-                continue;
-            }
-
-            if (!config.isTownAllowed(store.town[i])) {
-                continue;
-            }
-
-            if (store.floorAreaSqm[i] < y) {
-                continue;
-            }
-
-            double pricePerSqm = store.resalePrice[i] / store.floorAreaSqm[i];
-
-            if (pricePerSqm < bestPricePerSqm) {
-                bestPricePerSqm = pricePerSqm;
-                bestRowIndex = i;
-            }
-        }
-
-        if (bestRowIndex == -1) {
-            return ScanResult.noResult(x, y);
-        }
-
-        return new ScanResult(x, y, true, bestRowIndex, bestPricePerSqm);
-    }
-
-    public static List<ScanResult> scanAllValidQueriesBaselineImp(ImprovedColumnStore store, QueryConfig config) {
-        List<ScanResult> validResults = new ArrayList<>();
-
-        for (int x = MIN_X; x <= MAX_X; x++) {
-            for (int y = MIN_Y; y <= MAX_Y; y++) {
-                ScanResult result = scanSingleQueryImp(store, config, x, y);
-
-                if (result.passesThreshold(PRICE_PER_SQM_THRESHOLD)) {
-                    validResults.add(result);
+                if (pricePerSqm < bestPricePerSqm) {
+                    bestPricePerSqm = pricePerSqm;
+                    bestRowIndex = i;
                 }
             }
+
+            if (bestRowIndex == -1) {
+                return ScanResult.noResult(x, y);
+            }
+
+            return new ScanResult(x, y, true, bestRowIndex, bestPricePerSqm);
         }
 
-        return validResults;
+        if (store instanceof ColumnStore s) {
+            int bestRowIndex = -1;
+            double bestPricePerSqm = Double.POSITIVE_INFINITY;
+
+            for (int i = 0; i < s.size(); i++) {
+                if (!matchesTimeWindow(s.yearMonthCode[i], startCode, endCode)) {
+                    continue;
+                }
+
+                if (!config.isTownAllowed(s.townCode[i])) {
+                    continue;
+                }
+
+                if (s.floorAreaSqm[i] < y) {
+                    continue;
+                }
+
+                double pricePerSqm = s.resalePrice[i] / s.floorAreaSqm[i];
+
+                if (pricePerSqm < bestPricePerSqm) {
+                    bestPricePerSqm = pricePerSqm;
+                    bestRowIndex = i;
+                }
+            }
+
+            if (bestRowIndex == -1) {
+                return ScanResult.noResult(x, y);
+            }
+
+            return new ScanResult(x, y, true, bestRowIndex, bestPricePerSqm);
+        }
+
+        throw new IllegalArgumentException("Unsupported store type: " + store.getClass().getName());
     }
 
-
-    public static List<ScanResult> scanAllValidQueriesBaseline(ColumnStore store, QueryConfig config) {
+    public static List<ScanResult> scanAllValidQueriesBaseline(IColumnStore store, QueryConfig config) {
         List<ScanResult> validResults = new ArrayList<>();
 
         for (int x = MIN_X; x <= MAX_X; x++) {
@@ -127,122 +110,115 @@ public final class ScanEngine {
         return validResults;
     }
 
-    /**
-     * Optimized scanning for ImprovedColumnStore using binary search on sorted yearMonthCode.
-     * Leverages pre-sorted data to efficiently find matching time windows.
-     * Single-pass per x-value batches results for all y-values.
-     */
-    public static List<ScanResult> scanAllValidQueriesOptimizedImp(ImprovedColumnStore store, QueryConfig config) {
+    public static List<ScanResult> scanAllValidQueriesOptimized(IColumnStore store, QueryConfig config) {
         List<ScanResult> validResults = new ArrayList<>();
 
         int startCode = config.getStartYearMonthCode();
 
-        for (int x = MIN_X; x <= MAX_X; x++) {
-            int endCode = startCode + (x - 1);
+        if (store instanceof ImprovedColumnStore s) {
+            for (int x = MIN_X; x <= MAX_X; x++) {
+                int endCode = startCode + (x - 1);
 
-            // Binary search to find range of rows matching time window
-            int firstIdx = lowerBoundYearMonthCode(store, startCode);
-            int endExclusive = upperBoundYearMonthCode(store, endCode);
+                int firstIdx = lowerBoundYearMonthCode(s, startCode);
+                int endExclusive = upperBoundYearMonthCode(s, endCode);
 
-            int[] bestRowByY = new int[MAX_Y + 1];
-            double[] bestPriceByY = new double[MAX_Y + 1];
+                int[] bestRowByY = new int[MAX_Y + 1];
+                double[] bestPriceByY = new double[MAX_Y + 1];
 
-            Arrays.fill(bestRowByY, -1);
-            Arrays.fill(bestPriceByY, Double.POSITIVE_INFINITY);
+                Arrays.fill(bestRowByY, -1);
+                Arrays.fill(bestPriceByY, Double.POSITIVE_INFINITY);
 
-            // Only scan rows in matching time window
-           for (int row = firstIdx; row < endExclusive; row++) {
-                if (!config.isTownAllowed(store.town[row])) {
-                    continue;
+                for (int row = firstIdx; row < endExclusive; row++) {
+                    if (!config.isTownAllowed(s.town[row])) {
+                        continue;
+                    }
+
+                    double floorArea = s.floorAreaSqm[row];
+                    int maxEligibleY = Math.min(MAX_Y, (int) Math.floor(floorArea));
+
+                    if (maxEligibleY < MIN_Y) {
+                        continue;
+                    }
+
+                    double pricePerSqm = s.resalePrice[row] / floorArea;
+
+                    for (int y = MIN_Y; y <= maxEligibleY; y++) {
+                        if (pricePerSqm < bestPriceByY[y]) {
+                            bestPriceByY[y] = pricePerSqm;
+                            bestRowByY[y] = row;
+                        }
+                    }
                 }
 
-                double floorArea = store.floorAreaSqm[row];
-                int maxEligibleY = Math.min(MAX_Y, (int) Math.floor(floorArea));
+                for (int y = MIN_Y; y <= MAX_Y; y++) {
+                    if (bestRowByY[y] == -1) {
+                        continue;
+                    }
 
-                if (maxEligibleY < MIN_Y) {
-                    continue;
-                }
+                    ScanResult result = new ScanResult(x, y, true, bestRowByY[y], bestPriceByY[y]);
 
-                double pricePerSqm = store.resalePrice[row] / floorArea;
-
-                for (int y = MIN_Y; y <= maxEligibleY; y++) {
-                    if (pricePerSqm < bestPriceByY[y]) {
-                        bestPriceByY[y] = pricePerSqm;
-                        bestRowByY[y] = row;
+                    if (result.passesThreshold(PRICE_PER_SQM_THRESHOLD)) {
+                        validResults.add(result);
                     }
                 }
             }
 
-            for (int y = MIN_Y; y <= MAX_Y; y++) {
-                if (bestRowByY[y] == -1) {
-                    continue;
-                }
-
-                ScanResult result = new ScanResult(x, y, true, bestRowByY[y], bestPriceByY[y]);
-
-                if (result.passesThreshold(PRICE_PER_SQM_THRESHOLD)) {
-                    validResults.add(result);
-                }
-            }
+            return validResults;
         }
 
-        return validResults;
-    }
+        if (store instanceof ColumnStore s) {
+            for (int x = MIN_X; x <= MAX_X; x++) {
+                int endCode = startCode + (x - 1);
 
-    public static List<ScanResult> scanAllValidQueriesOptimized(ColumnStore store, QueryConfig config) {
-        List<ScanResult> validResults = new ArrayList<>();
+                int[] bestRowByY = new int[MAX_Y + 1];
+                double[] bestPriceByY = new double[MAX_Y + 1];
 
-        int startCode = config.getStartYearMonthCode();
+                Arrays.fill(bestRowByY, -1);
+                Arrays.fill(bestPriceByY, Double.POSITIVE_INFINITY);
 
-        for (int x = MIN_X; x <= MAX_X; x++) {
-            int endCode = startCode + (x - 1);
+                for (int row = 0; row < s.size(); row++) {
+                    if (!matchesTimeWindow(s.yearMonthCode[row], startCode, endCode)) {
+                        continue;
+                    }
 
-            int[] bestRowByY = new int[MAX_Y + 1];
-            double[] bestPriceByY = new double[MAX_Y + 1];
+                    if (!config.isTownAllowed(s.townCode[row])) {
+                        continue;
+                    }
 
-            Arrays.fill(bestRowByY, -1);
-            Arrays.fill(bestPriceByY, Double.POSITIVE_INFINITY);
+                    double floorArea = s.floorAreaSqm[row];
+                    int maxEligibleY = Math.min(MAX_Y, (int) Math.floor(floorArea));
 
-            for (int row = 0; row < store.size(); row++) {
-                if (!matchesTimeWindow(store.yearMonthCode[row], startCode, endCode)) {
-                    continue;
+                    if (maxEligibleY < MIN_Y) {
+                        continue;
+                    }
+
+                    double pricePerSqm = s.resalePrice[row] / floorArea;
+
+                    for (int y = MIN_Y; y <= maxEligibleY; y++) {
+                        if (pricePerSqm < bestPriceByY[y]) {
+                            bestPriceByY[y] = pricePerSqm;
+                            bestRowByY[y] = row;
+                        }
+                    }
                 }
 
-                if (!config.isTownAllowed(store.townCode[row])) {
-                    continue;
-                }
+                for (int y = MIN_Y; y <= MAX_Y; y++) {
+                    if (bestRowByY[y] == -1) {
+                        continue;
+                    }
 
-                double floorArea = store.floorAreaSqm[row];
-                int maxEligibleY = Math.min(MAX_Y, (int) Math.floor(floorArea));
+                    ScanResult result = new ScanResult(x, y, true, bestRowByY[y], bestPriceByY[y]);
 
-                if (maxEligibleY < MIN_Y) {
-                    continue;
-                }
-
-                double pricePerSqm = store.resalePrice[row] / floorArea;
-
-                for (int y = MIN_Y; y <= maxEligibleY; y++) {
-                    if (pricePerSqm < bestPriceByY[y]) {
-                        bestPriceByY[y] = pricePerSqm;
-                        bestRowByY[y] = row;
+                    if (result.passesThreshold(PRICE_PER_SQM_THRESHOLD)) {
+                        validResults.add(result);
                     }
                 }
             }
 
-            for (int y = MIN_Y; y <= MAX_Y; y++) {
-                if (bestRowByY[y] == -1) {
-                    continue;
-                }
-
-                ScanResult result = new ScanResult(x, y, true, bestRowByY[y], bestPriceByY[y]);
-
-                if (result.passesThreshold(PRICE_PER_SQM_THRESHOLD)) {
-                    validResults.add(result);
-                }
-            }
+            return validResults;
         }
 
-        return validResults;
+        throw new IllegalArgumentException("Unsupported store type: " + store.getClass().getName());
     }
 
     private static boolean matchesTimeWindow(int yearMonthCode, int startCode, int endCode) {
@@ -258,6 +234,7 @@ public final class ScanEngine {
             throw new IllegalArgumentException("y must be between 80 and 150");
         }
     }
+
     private static int lowerBoundYearMonthCode(ImprovedColumnStore store, int target) {
         int lo = 0;
         int hi = store.size();
