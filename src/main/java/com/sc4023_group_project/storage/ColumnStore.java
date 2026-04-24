@@ -256,18 +256,26 @@ public class ColumnStore implements IColumnStore {
 
         int[] month = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "MONTH"));
         int[] year = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEAR"));
-        int[] yearMonthCode = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEARMONTHCODE"));
+        int[] yearMonthCode = IColumnStore
+                .readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEARMONTHCODE"));
         int[] townCode = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWNCODE"));
 
         String[] town = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWN"));
-        String[] flatType = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPE"));
+        String[] flatType = IColumnStore
+                .readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPE"));
         String[] block = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCK"));
-        String[] streetName = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAME"));
-        String[] storeyRange = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STOREYRANGE"));
-        double[] floorAreaSqm = IColumnStore.readDoubleColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLOORAREASQM"));
-        String[] flatModel = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODEL"));
-        int[] leaseCommenceDate = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "LEASECOMMENCEDATE"));
-        int[] resalePrice = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "RESALEPRICE"));
+        String[] streetName = IColumnStore
+                .readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAME"));
+        String[] storeyRange = IColumnStore
+                .readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STOREYRANGE"));
+        double[] floorAreaSqm = IColumnStore
+                .readDoubleColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLOORAREASQM"));
+        String[] flatModel = IColumnStore
+                .readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODEL"));
+        int[] leaseCommenceDate = IColumnStore
+                .readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "LEASECOMMENCEDATE"));
+        int[] resalePrice = IColumnStore
+                .readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "RESALEPRICE"));
 
         return new ColumnStore(
                 month,

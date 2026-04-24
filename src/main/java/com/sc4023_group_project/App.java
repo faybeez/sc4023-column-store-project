@@ -180,7 +180,7 @@ public class App {
             return new RunReport("N/A", (scanEndTime - scanStartTime) / 1_000_000.0, 0.0, 0);
         } else {
             long writeStartTime = System.nanoTime();
-            Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
+            Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + ".csv");
             ResultCsvWriter.write(outputPath, validResults, store);
             long writeEndTime = System.nanoTime();
 
@@ -199,7 +199,7 @@ public class App {
             return new RunReport("N/A", (scanEndTime - scanStartTime) / 1_000_000.0, 0.0, 0);
         } else {
             long writeStartTime = System.nanoTime();
-            Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
+            Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + ".csv");
             ResultCsvWriter.write(outputPath, validResults, store);
             long writeEndTime = System.nanoTime();
 
@@ -247,7 +247,6 @@ public class App {
             System.out.println("Please enter y or n.");
         }
     }
-
 
     private static IColumnStore askAndLoadStore(BufferedReader in, StoreType storeType) throws IOException {
         System.out.print("Do you want to load a previously saved store? (y/n): ");
