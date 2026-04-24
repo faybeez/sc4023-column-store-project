@@ -28,29 +28,33 @@ public class ImprovedColumnStore implements IColumnStore {
     private static final int LEASE_COMMENCE_DATE_COLUMN = 8;
     private static final int RESALE_PRICE_COLUMN = 9;
 
-    private static final Map<String, Integer> TOWN_TO_CODE = Map.of(
-            "BEDOK", 0,
-            "BUKIT PANJANG", 1,
-            "CLEMENTI", 2,
-            "CHOA CHU KANG", 3,
-            "HOUGANG", 4,
-            "JURONG WEST", 5,
-            "PASIR RIS", 6,
-            "TAMPINES", 7,
-            "WOODLANDS", 8,
-            "YISHUN", 9);
+    private static final Map<String, Integer> TOWN_TO_CODE = new HashMap<>();
+private static final Map<Integer, String> CODE_TO_TOWN = new HashMap<>();
 
-    public static final Map<Integer, String> CODE_TO_TOWN = Map.of(
-            0, "BEDOK",
-            1, "BUKIT PANJANG",
-            2, "CLEMENTI",
-            3, "CHOA CHU KANG",
-            4, "HOUGANG",
-            5, "JURONG WEST",
-            6, "PASIR RIS",
-            7, "TAMPINES",
-            8, "WOODLANDS",
-            9, "YISHUN");
+static {
+    TOWN_TO_CODE.put("BEDOK", 0);
+    TOWN_TO_CODE.put("BUKIT PANJANG", 1);
+    TOWN_TO_CODE.put("CLEMENTI", 2);
+    TOWN_TO_CODE.put("CHOA CHU KANG", 3);
+    TOWN_TO_CODE.put("HOUGANG", 4);
+    TOWN_TO_CODE.put("JURONG WEST", 5);
+    TOWN_TO_CODE.put("PASIR RIS", 6);
+    TOWN_TO_CODE.put("TAMPINES", 7);
+    TOWN_TO_CODE.put("WOODLANDS", 8);
+    TOWN_TO_CODE.put("YISHUN", 9);
+
+    CODE_TO_TOWN.put(0, "BEDOK");
+    CODE_TO_TOWN.put(1, "BUKIT PANJANG");
+    CODE_TO_TOWN.put(2, "CLEMENTI");
+    CODE_TO_TOWN.put(3, "CHOA CHU KANG");
+    CODE_TO_TOWN.put(4, "HOUGANG");
+    CODE_TO_TOWN.put(5, "JURONG WEST");
+    CODE_TO_TOWN.put(6, "PASIR RIS");
+    CODE_TO_TOWN.put(7, "TAMPINES");
+    CODE_TO_TOWN.put(8, "WOODLANDS");
+    CODE_TO_TOWN.put(9, "YISHUN");
+}
+
 
     private final int size;
 
@@ -279,7 +283,7 @@ public class ImprovedColumnStore implements IColumnStore {
                 String storeyRange = fields[STOREY_RANGE_COLUMN].trim();
                 short[] storeyRangePair = parseStoreyRange(storeyRange);
 
-                towns[rowIndex] = TOWN_TO_CODE.getOrDefault(fields[TOWN_COLUMN].trim(), -1);
+                towns[rowIndex] = addToMapping(TOWN_TO_CODE, CODE_TO_TOWN, fields[TOWN_COLUMN].trim());
                 flatTypes[rowIndex] = addToMapping(flatTypeMapping, reverseFlatTypeMapping,
                         fields[FLAT_TYPE_COLUMN].trim());
                 blocks[rowIndex] = addToMapping(blockMapping, reverseBlockMapping,
@@ -385,6 +389,11 @@ public class ImprovedColumnStore implements IColumnStore {
         writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODEL"), flatModel);
         writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "LEASECOMMENCEDATE"), leaseCommenceDate);
         writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "RESALEPRICE"), resalePrice);
+        writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWNMAPPING"), TOWN_TO_CODE);
+        writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPEMAPPING"), flatTypeMapping);
+        writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODELMAPPING"), flatModelMapping);
+        writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCKMAPPING"),   blockMapping);
+        writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAMEMAPPING"), streetNameMapping);
     }
 
     /**

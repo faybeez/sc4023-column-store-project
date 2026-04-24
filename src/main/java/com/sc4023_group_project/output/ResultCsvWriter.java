@@ -18,11 +18,6 @@ public final class ResultCsvWriter {
 
     public static void write(Path outputPath, List<ScanResult> results, IColumnStore store) throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(outputPath)) {
-            if(results == null || results.isEmpty()) {
-                System.out.println("No results found.");
-                return;
-            }
-
             writer.write("x,y,Year,Month,Town,Block,Floor_Area,Flat_Model,Lease_Commence_Date,Price_Per_Square_Meter");
             writer.newLine();
 
@@ -48,7 +43,7 @@ public final class ResultCsvWriter {
                                     formatDouble(s.floorAreaSqm[row]) + "," +
                                     escapeCsv(s.reverseFlatModelMapping.get(s.flatModel[row])) + "," +
                                     s.leaseCommenceDate[row] + "," +
-                                    formatDouble(result.getMinPricePerSqm()));
+                                    Math.round(result.getMinPricePerSqm()));
                     writer.newLine();
                 }
             } else if (store instanceof ColumnStore) {

@@ -1,8 +1,11 @@
 package com.sc4023_group_project.storage;
 
+import java.io.BufferedOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 public interface IColumnStore {
     int size();
@@ -40,6 +43,15 @@ default void writeStringColumn(Path path, String[] values) throws IOException {
     try (java.io.BufferedWriter writer = Files.newBufferedWriter(path)) {
         for (String v : values) {
             writer.write(v == null ? "" : v);
+            writer.newLine();
+        }
+    }
+}
+
+default void writeMapping(Path path, Map<String, Integer> mapping) throws IOException {
+    try (java.io.BufferedWriter writer = Files.newBufferedWriter(path)) {
+        for (Map.Entry<String, Integer> entry : mapping.entrySet()) {
+            writer.write(entry.getKey() + "," + entry.getValue());
             writer.newLine();
         }
     }
