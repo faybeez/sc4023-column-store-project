@@ -36,10 +36,13 @@ public class App {
         NORMAL, IMPROVED
     }
 
+    private static final Path storePath = Paths.get("data", "saved_stores");
+    private static final String csvFileName = "ResalePricesSingapore";
+
     public static void main(String[] args) throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
 
-        Path csvPath = Paths.get("data", "ResalePricesSingapore.csv");
+        Path csvPath = Paths.get("data", csvFileName + ".csv");
 
         StoreType storeType = askStoreType(in);
 
@@ -60,6 +63,9 @@ public class App {
         System.out.printf("Build time: %.3f ms%n", (buildEnd - buildStart) / 1_000_000.0);
         System.out.println("Total records: " + recordCount);
         System.out.println();
+
+        // ask to save store
+        askAndSaveStore(in, storeObj);
 
         // matric number
         String matricNumber = askMatric(in);
@@ -165,19 +171,32 @@ public class App {
         long scanStartTime = System.nanoTime();
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaseline(store, config);
         long scanEndTime = System.nanoTime();
-        long writeStartTime = System.nanoTime();
+
+        if(validResults.isEmpty()) {
+            System.out.println("No valid (x, y) pairs found. Skipping CSV write.");
+            return new RunReport("N/A", (scanEndTime - scanStartTime) / 1_000_000.0, 0.0, 0);
+        }
+        else {
+                    long writeStartTime = System.nanoTime();
         Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
         ResultCsvWriter.write(outputPath, validResults, store);
         long writeEndTime = System.nanoTime();
 
         return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0,
                 (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+        }
     }
 
     private static RunReport runOptimized(IColumnStore store, QueryConfig config) throws IOException {
         long scanStartTime = System.nanoTime();
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimized(store, config);
         long scanEndTime = System.nanoTime();
+
+        if(validResults.isEmpty()) {
+            System.out.println("No valid (x, y) pairs found. Skipping CSV write.");
+            return new RunReport("N/A", (scanEndTime - scanStartTime) / 1_000_000.0, 0.0, 0);
+        }
+        else {
         long writeStartTime = System.nanoTime();
         Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
         ResultCsvWriter.write(outputPath, validResults, store);
@@ -185,6 +204,43 @@ public class App {
 
         return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0,
                 (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+        }
+    }
+
+    private static void askAndSaveStore(BufferedReader in, IColumnStore storeObj) throws IOException {
+        while (true) {
+            System.out.print("Do you want to save this store as a .store file? (y/n): ");
+            String line = in.readLine();
+
+            if (line == null) {
+                System.out.println("Skipping save.");
+                return;
+            }
+
+            line = line.trim().toLowerCase();
+
+            if (line.equals("n")) {
+                System.out.println("Store not saved.");
+                return;
+            } else if (line.equals("y")) {
+                Path finalPath = storePath.resolve(storeObj instanceof ColumnStore ? "columnstore" : "improvedcolumnstore").resolve(csvFileName);
+                if (storeObj instanceof ColumnStore || storeObj instanceof ImprovedColumnStore) {
+                    try {
+                        storeObj.save(finalPath);
+                    System.out.println("Store saved to: " + finalPath.toAbsolutePath());
+                    return;
+                    } catch (Exception e) {
+                        System.out.println("Error during saving: " + e.getMessage());
+                        return;
+                    }
+                } else {
+                    System.out.println("This store type does not support saving.");
+                    return;
+                }
+            }
+
+            System.out.println("Please enter y or n.");
+        }
     }
 
     private static void runValidation(ColumnStore store, QueryConfig config, String[] args) {

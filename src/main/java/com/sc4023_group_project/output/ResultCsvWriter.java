@@ -18,6 +18,11 @@ public final class ResultCsvWriter {
 
     public static void write(Path outputPath, List<ScanResult> results, IColumnStore store) throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(outputPath)) {
+            if(results == null || results.isEmpty()) {
+                System.out.println("No results found.");
+                return;
+            }
+
             writer.write("x,y,Year,Month,Town,Block,Floor_Area,Flat_Model,Lease_Commence_Date,Price_Per_Square_Meter");
             writer.newLine();
 

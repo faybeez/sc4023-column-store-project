@@ -1,6 +1,11 @@
 package com.sc4023_group_project.storage;
 
 import java.io.BufferedReader;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.util.TreeMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,7 +53,7 @@ public class ImprovedColumnStore implements IColumnStore {
             9, "YISHUN");
 
     private final int size;
-    
+
     public final int[] startIndex;
     public final int[] yearMonthCode;
 
@@ -74,6 +79,7 @@ public class ImprovedColumnStore implements IColumnStore {
 
     /**
      * Constructor for ImprovedColumnStore.
+     * 
      * @param startIndex
      * @param yearMonthCode
      * @param town
@@ -158,25 +164,31 @@ public class ImprovedColumnStore implements IColumnStore {
     }
 
     /**
-     * Given a town code, returns the corresponding town name using the reverse mapping. If the code does not exist, returns "UNKNOWN".
+     * Given a town code, returns the corresponding town name using the reverse
+     * mapping. If the code does not exist, returns "UNKNOWN".
+     * 
      * @param townCode
      * @return string town name or "UNKNOWN"
      */
     public String getTownNameByCode(int townCode) {
         return CODE_TO_TOWN.getOrDefault(townCode, "UNKNOWN");
     }
-    
-    /** 
-     * Given a block code, returns the corresponding block name using the reverse mapping. If the code does not exist, returns "UNKNOWN".
+
+    /**
+     * Given a block code, returns the corresponding block name using the reverse
+     * mapping. If the code does not exist, returns "UNKNOWN".
+     * 
      * @param blockCode
      * @return string block name or "UNKNOWN"
      */
     public String getBlockNameByCode(int blockCode) {
         return reverseBlockMapping.getOrDefault(blockCode, "UNKNOWN");
     }
-    
+
     /**
-     * Given a street code, returns the corresponding street name using the reverse mapping. If the code does not exist, returns "UNKNOWN".
+     * Given a street code, returns the corresponding street name using the reverse
+     * mapping. If the code does not exist, returns "UNKNOWN".
+     * 
      * @param streetCode
      * @return string street name or "UNKNOWN"
      */
@@ -185,7 +197,9 @@ public class ImprovedColumnStore implements IColumnStore {
     }
 
     /**
-     * Returns the number of rows in the column store (i.e. the number of property transactions)
+     * Returns the number of rows in the column store (i.e. the number of property
+     * transactions)
+     * 
      * @return int number of rows in the column store
      */
     @Override
@@ -194,10 +208,12 @@ public class ImprovedColumnStore implements IColumnStore {
     }
 
     /**
-     * Given a row index, returns the year and month as an int array where index 0 is year and index 1 is month (1-12)
+     * Given a row index, returns the year and month as an int array where index 0
+     * is year and index 1 is month (1-12)
+     * 
      * @param row int
      * @return int[year, month]
-     * month 1 = JAN, 12 = DEC
+     *         month 1 = JAN, 12 = DEC
      */
     public int[] getYearMonth(int row) {
         int code = yearMonthCode[row];
@@ -262,7 +278,6 @@ public class ImprovedColumnStore implements IColumnStore {
 
                 String storeyRange = fields[STOREY_RANGE_COLUMN].trim();
                 short[] storeyRangePair = parseStoreyRange(storeyRange);
-
 
                 towns[rowIndex] = TOWN_TO_CODE.getOrDefault(fields[TOWN_COLUMN].trim(), -1);
                 flatTypes[rowIndex] = addToMapping(flatTypeMapping, reverseFlatTypeMapping,
@@ -356,6 +371,22 @@ public class ImprovedColumnStore implements IColumnStore {
                 reverseStreetNameMapping);
     }
 
+    public void save(Path csvPath) throws IOException {
+        String dateText = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STARTINDEX"), startIndex);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEARMONTHCODE"), yearMonthCode);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWN"), town);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPE"), flatType);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCK"), block);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAME"), streetName);
+        writeShortColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STOREYRANGEMIN"), storeyRangeMin);
+        writeShortColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STOREYRANGEMAX"), storeyRangeMax);
+        writeDoubleColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLOORAREASQM"), floorAreaSqm);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODEL"), flatModel);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "LEASECOMMENCEDATE"), leaseCommenceDate);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "RESALEPRICE"), resalePrice);
+    }
+
     /**
      * Returns an array "order" where order[newIndex] = oldIndex, such that
      * yearMonthCodes[order[0..n-1]] is sorted ascending.
@@ -408,12 +439,12 @@ public class ImprovedColumnStore implements IColumnStore {
      * 
      * @param yearMonthCode
      * @return int[year, month]
-     * month 1 = JAN, 12 = DEC
+     *         month 1 = JAN, 12 = DEC
      */
     private int[] parseYearMonthCode(int yearMonthCode) {
         int year = yearMonthCode / 12;
         int month = (yearMonthCode % 12) + 1;
-        
+
         return new int[] { year, month };
     }
 
@@ -438,10 +469,13 @@ public class ImprovedColumnStore implements IColumnStore {
     }
 
     /**
-     * Parses a storey range string in the format "minTOmax" and returns an array of two shorts: [min, max].
+     * Parses a storey range string in the format "minTOmax" and returns an array of
+     * two shorts: [min, max].
+     * 
      * @param storeyRange
      * @return short[2] where index 0 is min and index 1 is max storey
-     * @throws IllegalArgumentException if the input format is invalid or if min is greater than max
+     * @throws IllegalArgumentException if the input format is invalid or if min is
+     *                                  greater than max
      */
     private static short[] parseStoreyRange(String storeyRange) throws IllegalArgumentException {
         String[] parts = storeyRange.split("TO");
@@ -461,6 +495,7 @@ public class ImprovedColumnStore implements IColumnStore {
 
     /**
      * Counts the number of non-empty data rows in the CSV file (excluding header).
+     * 
      * @param csvPath
      * @return int count of data rows
      * @throws IOException if an I/O error occurs reading from the file
@@ -481,6 +516,7 @@ public class ImprovedColumnStore implements IColumnStore {
 
     /**
      * Helper method to convert month text (e.g. "JAN") to month number (0-11)
+     * 
      * @param monthText
      * @return int month number where JAN=0, DEC=11
      * @throws IllegalArgumentException if the month text is invalid
@@ -504,8 +540,11 @@ public class ImprovedColumnStore implements IColumnStore {
     }
 
     /**
-     * Converts a year and month to an integer code where year is multiplied by 12 and month is added (JAN=0, DEC=11).
-     * For example, JAN 2000 would be 2000*12 + 0 = 24000, and DEC 2020 would be 2020*12 + 11 = 24251.
+     * Converts a year and month to an integer code where year is multiplied by 12
+     * and month is added (JAN=0, DEC=11).
+     * For example, JAN 2000 would be 2000*12 + 0 = 24000, and DEC 2020 would be
+     * 2020*12 + 11 = 24251.
+     * 
      * @param year
      * @param month
      * @return int code representing the year and month
@@ -516,8 +555,10 @@ public class ImprovedColumnStore implements IColumnStore {
 
     /**
      * Validates that all input arrays have the same length.
+     * 
      * @param arrays
-     * @throws IllegalArgumentException if any of the arrays have different lengths or if an unsupported type is passed
+     * @throws IllegalArgumentException if any of the arrays have different lengths
+     *                                  or if an unsupported type is passed
      */
     private void validateSameLength(Object... arrays) throws IllegalArgumentException {
         if (arrays.length == 0) {
@@ -533,7 +574,9 @@ public class ImprovedColumnStore implements IColumnStore {
     }
 
     /**
-     * Gets the length of the given array. Supports int, double, string, short, and map types.
+     * Gets the length of the given array. Supports int, double, string, short, and
+     * map types.
+     * 
      * @param array
      * @return int length of the array
      * @throws IllegalArgumentException if the array type is not supported
@@ -557,4 +600,5 @@ public class ImprovedColumnStore implements IColumnStore {
 
         throw new IllegalArgumentException("Unsupported array type or map type: " + array.getClass().getName());
     }
+
 }

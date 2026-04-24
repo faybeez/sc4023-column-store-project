@@ -1,6 +1,10 @@
 package com.sc4023_group_project.storage;
 
 import java.io.BufferedReader;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,8 +36,7 @@ public class ColumnStore implements IColumnStore {
             "PASIR RIS", 6,
             "TAMPINES", 7,
             "WOODLANDS", 8,
-            "YISHUN", 9
-    );
+            "YISHUN", 9);
 
     private final int size;
 
@@ -53,6 +56,7 @@ public class ColumnStore implements IColumnStore {
 
     /**
      * Constructor for ColumnStore
+     * 
      * @param month
      * @param year
      * @param yearMonthCode
@@ -80,8 +84,7 @@ public class ColumnStore implements IColumnStore {
             double[] floorAreaSqm,
             String[] flatModel,
             int[] leaseCommenceDate,
-            int[] resalePrice
-    ) {
+            int[] resalePrice) {
         this.month = Objects.requireNonNull(month, "month cannot be null");
         this.year = Objects.requireNonNull(year, "year cannot be null");
         this.yearMonthCode = Objects.requireNonNull(yearMonthCode, "yearMonthCode cannot be null");
@@ -110,14 +113,14 @@ public class ColumnStore implements IColumnStore {
                 this.floorAreaSqm,
                 this.flatModel,
                 this.leaseCommenceDate,
-                this.resalePrice
-        );
+                this.resalePrice);
 
         this.size = this.month.length;
     }
-    
+
     /**
      * Returns the number of rows in the ColumnStore
+     * 
      * @return int number of rows
      */
     @Override
@@ -127,8 +130,10 @@ public class ColumnStore implements IColumnStore {
 
     /**
      * Loads data from a CSV file into a ColumnStore instance
-     * @param csvPath 
-     * @return ColumnStore instance loaded with data from the CSV file at the given path
+     * 
+     * @param csvPath
+     * @return ColumnStore instance loaded with data from the CSV file at the given
+     *         path
      * @throws IOException if there is an error reading the file
      */
     public static ColumnStore load(Path csvPath) throws IOException {
@@ -166,8 +171,8 @@ public class ColumnStore implements IColumnStore {
                 String[] fields = line.split(",", -1);
                 if (fields.length != EXPECTED_FIELD_COUNT) {
                     throw new IllegalArgumentException(
-                            "Expected " + EXPECTED_FIELD_COUNT + " columns but found " + fields.length + " in line: " + line
-                    );
+                            "Expected " + EXPECTED_FIELD_COUNT + " columns but found " + fields.length + " in line: "
+                                    + line);
                 }
 
                 String[] monthYear = fields[DATE_COLUMN].trim().split("-");
@@ -213,12 +218,77 @@ public class ColumnStore implements IColumnStore {
                 floorAreas,
                 flatModels,
                 leaseCommenceDates,
-                resalePrices
-        );
+                resalePrices);
     }
 
     /**
-     * Counts the number of data rows in the CSV file (excluding the header and empty lines)
+     * Saves the ColumnStore data to a binary file at the given path
+     * 
+     * @param storePath path to save the ColumnStore data
+     * @throws IOException if there is an error writing to the file
+     */
+    public void save(Path csvPath) throws IOException {
+        String dateText = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "MONTH"), month);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEAR"), year);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEARMONTHCODE"), yearMonthCode);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWNCODE"), townCode);
+        writeStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWN"), town);
+        writeStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPE"), flatType);
+        writeStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCK"), block);
+        writeStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAME"), streetName);
+        writeStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STOREYRANGE"), storeyRange);
+        writeDoubleColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLOORAREASQM"), floorAreaSqm);
+        writeStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODEL"), flatModel);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "LEASECOMMENCEDATE"), leaseCommenceDate);
+        writeIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "RESALEPRICE"), resalePrice);
+
+    }
+
+    /**
+     * Loads a ColumnStore instance from a binary file at the given path
+     * 
+     * @param storePath
+     * @return
+     * @throws IOException
+     */
+    public static ColumnStore loadByColumn(Path csvPath, String dateText) throws IOException {
+
+        int[] month = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "MONTH"));
+        int[] year = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEAR"));
+        int[] yearMonthCode = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEARMONTHCODE"));
+        int[] townCode = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWNCODE"));
+
+        String[] town = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWN"));
+        String[] flatType = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPE"));
+        String[] block = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCK"));
+        String[] streetName = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAME"));
+        String[] storeyRange = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STOREYRANGE"));
+        double[] floorAreaSqm = IColumnStore.readDoubleColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLOORAREASQM"));
+        String[] flatModel = IColumnStore.readStringColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODEL"));
+        int[] leaseCommenceDate = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "LEASECOMMENCEDATE"));
+        int[] resalePrice = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "RESALEPRICE"));
+
+        return new ColumnStore(
+                month,
+                year,
+                yearMonthCode,
+                townCode,
+                town,
+                flatType,
+                block,
+                streetName,
+                storeyRange,
+                floorAreaSqm,
+                flatModel,
+                leaseCommenceDate,
+                resalePrice);
+    }
+
+    /**
+     * Counts the number of data rows in the CSV file (excluding the header and
+     * empty lines)
+     * 
      * @param csvPath
      * @return
      * @throws IOException
@@ -238,7 +308,9 @@ public class ColumnStore implements IColumnStore {
     }
 
     /**
-     * Converts a month name (e.g. "JAN", "FEB") to its corresponding month number (1-12)
+     * Converts a month name (e.g. "JAN", "FEB") to its corresponding month number
+     * (1-12)
+     * 
      * @param monthText
      * @return int month number corresponding to the given month name
      */
@@ -261,8 +333,11 @@ public class ColumnStore implements IColumnStore {
     }
 
     /**
-     * Converts a year and month to a single integer code for easier comparison (e.g. 2020-01 -> 2020*12 + (1-1) = 24240)
-     * In the integer code, year is multiplied by 12; month is added where Jan = 0, Feb = 1...
+     * Converts a year and month to a single integer code for easier comparison
+     * (e.g. 2020-01 -> 2020*12 + (1-1) = 24240)
+     * In the integer code, year is multiplied by 12; month is added where Jan = 0,
+     * Feb = 1...
+     * 
      * @param year
      * @param month
      * @return int code representing the year and month
@@ -272,7 +347,9 @@ public class ColumnStore implements IColumnStore {
     }
 
     /**
-     * Normalizes a town name by trimming whitespace and converting to uppercase (e.g. " Bedok " -> "BEDOK")
+     * Normalizes a town name by trimming whitespace and converting to uppercase
+     * (e.g. " Bedok " -> "BEDOK")
+     * 
      * @param town
      * @return string normalized town name
      */
@@ -282,6 +359,7 @@ public class ColumnStore implements IColumnStore {
 
     /**
      * Validates that all input arrays have the same length
+     * 
      * @param arrays variable number of arrays to validate
      * @throws IllegalArgumentException if any of the arrays have different lengths
      */
@@ -299,7 +377,9 @@ public class ColumnStore implements IColumnStore {
     }
 
     /**
-     * Helper method to get the length of an array (supports int[], double[], and String[])
+     * Helper method to get the length of an array (supports int[], double[], and
+     * String[])
+     * 
      * @param array - supports int, double, and String arrays
      * @return int length of the array
      * @throws IllegalArgumentException if the array type is not supported
