@@ -18,14 +18,14 @@ public final class ResultCsvWriter {
 
     public static void write(Path outputPath, List<ScanResult> results, IColumnStore store) throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(outputPath)) {
-            writer.write("x,y,Year,Month,Town,Block,Floor_Area,Flat_Model,Lease_Commence_Date,Price_Per_Square_Meter");
+            writer.write("(x,y),Year,Month,Town,Block,Floor_Area,Flat_Model,Lease_Commence_Date,Price_Per_Square_Meter");
             writer.newLine();
 
             if (store instanceof ImprovedColumnStore) {
                 ImprovedColumnStore s = (ImprovedColumnStore) store;
                 for (ScanResult result : results) {
                     if (!result.isFound()) {
-                        writer.write(result.getX() + "," + result.getY() + ",No result");
+                        writer.write("(" + result.getX() + "," + result.getY() + "),No result");
                         writer.newLine();
                         continue;
                     }
@@ -34,13 +34,12 @@ public final class ResultCsvWriter {
                     int[] yearMonth = s.getYearMonth(row);
 
                     writer.write(
-                            result.getX() + "," +
-                                    result.getY() + "," +
+                            "(" + result.getX() + "," + result.getY() + ")," +
                                     yearMonth[0] + "," +
                                     yearMonth[1] + "," +
                                     escapeCsv(s.getTownNameByCode(s.town[row])) + "," +
                                     escapeCsv(s.getBlockNameByCode(s.block[row])) + "," +
-                                    formatDouble(s.floorAreaSqm[row]) + "," +
+                                    Math.round(s.floorAreaSqm[row]) + "," +
                                     escapeCsv(s.reverseFlatModelMapping.get(s.flatModel[row])) + "," +
                                     s.leaseCommenceDate[row] + "," +
                                     Math.round(result.getMinPricePerSqm()));
@@ -50,7 +49,7 @@ public final class ResultCsvWriter {
                 ColumnStore s = (ColumnStore) store;
                 for (ScanResult result : results) {
                     if (!result.isFound()) {
-                        writer.write(result.getX() + "," + result.getY() + ",No result");
+                        writer.write("(" + result.getX() + "," + result.getY() + "),No result");
                         writer.newLine();
                         continue;
                     }
@@ -58,13 +57,12 @@ public final class ResultCsvWriter {
                     int row = result.getRowIndex();
 
                     writer.write(
-                            result.getX() + "," +
-                                    result.getY() + "," +
+                            "(" + result.getX() + "," + result.getY() + ")," +
                                     s.year[row] + "," +
                                     s.month[row] + "," +
                                     escapeCsv(s.town[row]) + "," +
                                     escapeCsv(s.block[row]) + "," +
-                                    formatDouble(s.floorAreaSqm[row]) + "," +
+                                    Math.round(s.floorAreaSqm[row]) + "," +
                                     escapeCsv(s.flatModel[row]) + "," +
                                     s.leaseCommenceDate[row] + "," +
                                     Math.round(result.getMinPricePerSqm()));
