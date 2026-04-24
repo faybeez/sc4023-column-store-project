@@ -67,7 +67,7 @@ public final class ResultCsvWriter {
                                     formatDouble(s.floorAreaSqm[row]) + "," +
                                     escapeCsv(s.flatModel[row]) + "," +
                                     s.leaseCommenceDate[row] + "," +
-                                    formatDouble(result.getMinPricePerSqm()));
+                                    Math.round(result.getMinPricePerSqm()));
                     writer.newLine();
                 }
             } else {

@@ -29,32 +29,31 @@ public class ImprovedColumnStore implements IColumnStore {
     private static final int RESALE_PRICE_COLUMN = 9;
 
     private static final Map<String, Integer> TOWN_TO_CODE = new HashMap<>();
-private static final Map<Integer, String> CODE_TO_TOWN = new HashMap<>();
+    private static final Map<Integer, String> CODE_TO_TOWN = new HashMap<>();
 
-static {
-    TOWN_TO_CODE.put("BEDOK", 0);
-    TOWN_TO_CODE.put("BUKIT PANJANG", 1);
-    TOWN_TO_CODE.put("CLEMENTI", 2);
-    TOWN_TO_CODE.put("CHOA CHU KANG", 3);
-    TOWN_TO_CODE.put("HOUGANG", 4);
-    TOWN_TO_CODE.put("JURONG WEST", 5);
-    TOWN_TO_CODE.put("PASIR RIS", 6);
-    TOWN_TO_CODE.put("TAMPINES", 7);
-    TOWN_TO_CODE.put("WOODLANDS", 8);
-    TOWN_TO_CODE.put("YISHUN", 9);
+    static {
+        TOWN_TO_CODE.put("BEDOK", 0);
+        TOWN_TO_CODE.put("BUKIT PANJANG", 1);
+        TOWN_TO_CODE.put("CLEMENTI", 2);
+        TOWN_TO_CODE.put("CHOA CHU KANG", 3);
+        TOWN_TO_CODE.put("HOUGANG", 4);
+        TOWN_TO_CODE.put("JURONG WEST", 5);
+        TOWN_TO_CODE.put("PASIR RIS", 6);
+        TOWN_TO_CODE.put("TAMPINES", 7);
+        TOWN_TO_CODE.put("WOODLANDS", 8);
+        TOWN_TO_CODE.put("YISHUN", 9);
 
-    CODE_TO_TOWN.put(0, "BEDOK");
-    CODE_TO_TOWN.put(1, "BUKIT PANJANG");
-    CODE_TO_TOWN.put(2, "CLEMENTI");
-    CODE_TO_TOWN.put(3, "CHOA CHU KANG");
-    CODE_TO_TOWN.put(4, "HOUGANG");
-    CODE_TO_TOWN.put(5, "JURONG WEST");
-    CODE_TO_TOWN.put(6, "PASIR RIS");
-    CODE_TO_TOWN.put(7, "TAMPINES");
-    CODE_TO_TOWN.put(8, "WOODLANDS");
-    CODE_TO_TOWN.put(9, "YISHUN");
-}
-
+        CODE_TO_TOWN.put(0, "BEDOK");
+        CODE_TO_TOWN.put(1, "BUKIT PANJANG");
+        CODE_TO_TOWN.put(2, "CLEMENTI");
+        CODE_TO_TOWN.put(3, "CHOA CHU KANG");
+        CODE_TO_TOWN.put(4, "HOUGANG");
+        CODE_TO_TOWN.put(5, "JURONG WEST");
+        CODE_TO_TOWN.put(6, "PASIR RIS");
+        CODE_TO_TOWN.put(7, "TAMPINES");
+        CODE_TO_TOWN.put(8, "WOODLANDS");
+        CODE_TO_TOWN.put(9, "YISHUN");
+    }
 
     private final int size;
 
@@ -392,8 +391,71 @@ static {
         writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWNMAPPING"), TOWN_TO_CODE);
         writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPEMAPPING"), flatTypeMapping);
         writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODELMAPPING"), flatModelMapping);
-        writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCKMAPPING"),   blockMapping);
+        writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCKMAPPING"), blockMapping);
         writeMapping(IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAMEMAPPING"), streetNameMapping);
+    }
+
+    public static ImprovedColumnStore loadFromStore(Path csvPath, String dateText) throws IOException {
+        // load columns
+        int[] startIndex = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STARTINDEX"));
+        int[] yearMonthCodes = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEARMONTHCODE"));
+        int[] towns = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "TOWN"));
+        int[] flatTypes = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPE"));
+        int[] blocks = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCK"));
+        int[] streetNames = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAME"));
+        short[] storeyMins = IColumnStore.readShortColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STOREYRANGEMIN"));
+        short[] storeyMaxs = IColumnStore.readShortColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "STOREYRANGEMAX"));
+        double[] floorAreas = IColumnStore.readDoubleColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLOORAREASQM"));
+        int[] flatModels = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODEL"));
+        int[] leaseCommenceDates = IColumnStore.readIntColumn(
+                IColumnStore.toColumnStorePath(csvPath, dateText, "LEASECOMMENCEDATE"));
+        int[] resalePrices = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "RESALEPRICE"));
+
+        // load forward mappings
+        Map<String, Integer> townMapping = IColumnStore.readMapping(
+                IColumnStore.toColumnStorePath(csvPath, dateText, "TOWNMAPPING"));
+        Map<String, Integer> flatTypeMapping = IColumnStore.readMapping(
+                IColumnStore.toColumnStorePath(csvPath, dateText, "FLATTYPEMAPPING"));
+        Map<String, Integer> flatModelMapping = IColumnStore.readMapping(
+                IColumnStore.toColumnStorePath(csvPath, dateText, "FLATMODELMAPPING"));
+        Map<String, Integer> blockMapping = IColumnStore.readMapping(
+                IColumnStore.toColumnStorePath(csvPath, dateText, "BLOCKMAPPING"));
+        Map<String, Integer> streetNameMapping = IColumnStore.readMapping(
+                IColumnStore.toColumnStorePath(csvPath, dateText, "STREETNAMEMAPPING"));
+
+        // rebuild reverse mappings
+        Map<Integer, String> reverseFlatTypeMapping = IColumnStore.reverseOf(flatTypeMapping);
+        Map<Integer, String> reverseFlatModelMapping = IColumnStore.reverseOf(flatModelMapping);
+        Map<Integer, String> reverseBlockMapping = IColumnStore.reverseOf(blockMapping);
+        Map<Integer, String> reverseStreetNameMapping = IColumnStore.reverseOf(streetNameMapping);
+
+        // merge loaded town mapping into the static maps
+        townMapping.forEach((k, v) -> {
+            TOWN_TO_CODE.put(k, v);
+            CODE_TO_TOWN.put(v, k);
+        });
+
+        return new ImprovedColumnStore(
+                startIndex,
+                yearMonthCodes,
+                towns,
+                blocks,
+                streetNames,
+                storeyMins,
+                storeyMaxs,
+                floorAreas,
+                flatTypes,
+                flatModels,
+                leaseCommenceDates,
+                resalePrices,
+                flatTypeMapping,
+                reverseFlatTypeMapping,
+                flatModelMapping,
+                reverseFlatModelMapping,
+                blockMapping,
+                reverseBlockMapping,
+                streetNameMapping,
+                reverseStreetNameMapping);
     }
 
     /**

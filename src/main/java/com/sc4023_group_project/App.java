@@ -46,26 +46,29 @@ public class App {
 
         StoreType storeType = askStoreType(in);
 
-        // building the store
-        IColumnStore storeObj = null;
-        long buildStart = System.nanoTime();
-        if (storeType == StoreType.NORMAL) {
-            storeObj = ColumnStore.load(csvPath);
-        } else {
-            storeObj = ImprovedColumnStore.load(csvPath);
+        // ask if want to load
+        IColumnStore storeObj = askAndLoadStore(in, storeType);
+        boolean loadedFromStore = (storeObj != null);
+
+        // if not loaded, build
+        if (!loadedFromStore) {
+            long buildStart = System.nanoTime();
+            if (storeType == StoreType.NORMAL) {
+                storeObj = ColumnStore.load(csvPath);
+            } else {
+                storeObj = ImprovedColumnStore.load(csvPath);
+            }
+            long buildEnd = System.nanoTime();
+
+            System.out.println();
+            System.out.println("Store built successfully: " + storeType);
+            System.out.printf("Build time: %.3f ms%n", (buildEnd - buildStart) / 1_000_000.0);
+            System.out.println("Total records: " + storeObj.size());
+            System.out.println();
+
+            // ask if want to save
+            askAndSaveStore(in, storeObj);
         }
-        long buildEnd = System.nanoTime();
-
-        int recordCount = storeObj.size();
-
-        System.out.println();
-        System.out.println("Store built successfully: " + storeType);
-        System.out.printf("Build time: %.3f ms%n", (buildEnd - buildStart) / 1_000_000.0);
-        System.out.println("Total records: " + recordCount);
-        System.out.println();
-
-        // ask to save store
-        askAndSaveStore(in, storeObj);
 
         // matric number
         String matricNumber = askMatric(in);
@@ -172,18 +175,17 @@ public class App {
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesBaseline(store, config);
         long scanEndTime = System.nanoTime();
 
-        if(validResults.isEmpty()) {
+        if (validResults.isEmpty()) {
             System.out.println("No valid (x, y) pairs found. Skipping CSV write.");
             return new RunReport("N/A", (scanEndTime - scanStartTime) / 1_000_000.0, 0.0, 0);
-        }
-        else {
-                    long writeStartTime = System.nanoTime();
-        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
-        ResultCsvWriter.write(outputPath, validResults, store);
-        long writeEndTime = System.nanoTime();
+        } else {
+            long writeStartTime = System.nanoTime();
+            Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_baseline.csv");
+            ResultCsvWriter.write(outputPath, validResults, store);
+            long writeEndTime = System.nanoTime();
 
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0,
-                (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+            return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0,
+                    (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
         }
     }
 
@@ -192,18 +194,17 @@ public class App {
         List<ScanResult> validResults = ScanEngine.scanAllValidQueriesOptimized(store, config);
         long scanEndTime = System.nanoTime();
 
-        if(validResults.isEmpty()) {
+        if (validResults.isEmpty()) {
             System.out.println("No valid (x, y) pairs found. Skipping CSV write.");
             return new RunReport("N/A", (scanEndTime - scanStartTime) / 1_000_000.0, 0.0, 0);
-        }
-        else {
-        long writeStartTime = System.nanoTime();
-        Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
-        ResultCsvWriter.write(outputPath, validResults, store);
-        long writeEndTime = System.nanoTime();
+        } else {
+            long writeStartTime = System.nanoTime();
+            Path outputPath = Paths.get("ScanResult_" + config.getMatricNumber() + "_optimized.csv");
+            ResultCsvWriter.write(outputPath, validResults, store);
+            long writeEndTime = System.nanoTime();
 
-        return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0,
-                (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
+            return new RunReport(outputPath.toString(), (scanEndTime - scanStartTime) / 1_000_000.0,
+                    (writeEndTime - writeStartTime) / 1_000_000.0, validResults.size());
         }
     }
 
@@ -212,12 +213,15 @@ public class App {
             System.out.print("Do you want to save this store as a .store file? (y/n): ");
             String line = in.readLine();
 
+
             if (line == null) {
                 System.out.println("Skipping save.");
                 return;
             }
 
+
             line = line.trim().toLowerCase();
+
 
             if (line.equals("n")) {
                 System.out.println("Store not saved.");
@@ -239,7 +243,42 @@ public class App {
                 }
             }
 
+
             System.out.println("Please enter y or n.");
+        }
+    }
+
+
+    private static IColumnStore askAndLoadStore(BufferedReader in, StoreType storeType) throws IOException {
+        System.out.print("Do you want to load a previously saved store? (y/n): ");
+        String line = in.readLine();
+        if (line == null || !line.trim().equalsIgnoreCase("y")) {
+            return null;
+        }
+
+        System.out.print("Enter the store date (e.g. 20260424): ");
+        String dateText = in.readLine();
+        if (dateText == null)
+            return null;
+        dateText = dateText.trim();
+
+        String subFolder = (storeType == StoreType.NORMAL) ? "columnstore" : "improvedcolumnstore";
+        Path finalPath = storePath.resolve(subFolder).resolve(csvFileName);
+
+        try {
+            IColumnStore loaded;
+            if (storeType == StoreType.NORMAL) {
+                loaded = ColumnStore.loadFromStore(finalPath, dateText);
+            } else {
+                loaded = ImprovedColumnStore.loadFromStore(finalPath, dateText);
+            }
+            System.out.println("Store loaded successfully from date: " + dateText);
+            System.out.println("Total records: " + loaded.size());
+            return loaded;
+        } catch (IOException e) {
+            System.out.println("Could not load store for date '" + dateText + "'");
+            System.out.println("Rebuilding from CSV...");
+            return null;
         }
     }
 

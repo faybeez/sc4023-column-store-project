@@ -5,6 +5,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 
 public interface IColumnStore {
@@ -100,6 +101,27 @@ static String[] readStringColumn(Path path) throws IOException {
 
     return values;
 }
+
+static Map<String, Integer> readMapping(Path path) throws IOException {
+    Map<String, Integer> mapping = new HashMap<>();
+    try (java.io.BufferedReader reader = Files.newBufferedReader(path)) {
+        String line;
+        while ((line = reader.readLine()) != null) {
+            int commaIdx = line.lastIndexOf(',');  // split on LAST comma to be safe
+            String key = line.substring(0, commaIdx);
+            int code   = Integer.parseInt(line.substring(commaIdx + 1));
+            mapping.put(key, code);
+        }
+    }
+    return mapping;
+}
+
+static Map<Integer, String> reverseOf(Map<String, Integer> mapping) {
+    Map<Integer, String> reverse = new HashMap<>();
+    mapping.forEach((k, v) -> reverse.put(v, k));
+    return reverse;
+}
+
 
     static Path toColumnStorePath(Path csvPath, String dateText, String columnName) {
     String fileName = csvPath.getFileName().toString();

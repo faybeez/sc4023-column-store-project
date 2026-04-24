@@ -252,7 +252,7 @@ public class ColumnStore implements IColumnStore {
      * @return
      * @throws IOException
      */
-    public static ColumnStore loadByColumn(Path csvPath, String dateText) throws IOException {
+    public static ColumnStore loadFromStore(Path csvPath, String dateText) throws IOException {
 
         int[] month = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "MONTH"));
         int[] year = IColumnStore.readIntColumn(IColumnStore.toColumnStorePath(csvPath, dateText, "YEAR"));
